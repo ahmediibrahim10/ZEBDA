@@ -1,0 +1,11 @@
+{
+  "name": "الزبده | تدريب القدرات الكمي",
+  "short_name": "الزبده",
+  "description": "منصة تدريب على القدرات الكمي بالعربية مع شرح فوري واختبار محاكي ودفتر أخطاء.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FBF7EC",
+  "theme_color": "#C27400",
+  "dir": "rtl",
+  "lang": "ar"
+}

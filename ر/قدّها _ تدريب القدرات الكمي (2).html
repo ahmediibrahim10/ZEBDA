@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>قدّها | تدريب القدرات الكمي</title>
+<meta name="claude:search" content="موقع تدريب على القدرات الكمي بالعربية. يحل المستخدم أسئلة اختيار من متعدد مع شرح فوري، ويجرب اختبارًا محاكيًا بمؤقت، ويراجع أخطاءه ويتابع تقدمه.">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF2FA;--ink:#17213F;--card:#fff;--line:#D5DCEC;--mute:#58627F;--pri:#2F46C8;--on:#fff;--sun:#FFC53D;--ok:#DCF3E6;--okl:#16804F;--no:#FCE3E1;--nol:#C03A32;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0F1426;--ink:#E9ECF8;--card:#19203A;--line:#303A60;--mute:#A8B0CE;--pri:#8C9DFF;--on:#0F1426;--ok:#153B2C;--okl:#4FD096;--no:#47222A;--nol:#FF8C84;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0F1426;--ink:#E9ECF8;--card:#19203A;--line:#303A60;--mute:#A8B0CE;--pri:#8C9DFF;--on:#0F1426;--ok:#153B2C;--okl:#4FD096;--no:#47222A;--nol:#FF8C84;color-scheme:dark}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}button{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Readex Pro',system-ui,sans-serif;line-height:1.7}
+main{max-width:920px;margin:auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:24px}
+.narrow{max-width:600px;width:100%;margin:auto;display:flex;flex-direction:column;gap:14px}
+nav,.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+button{font:inherit;color:var(--ink);cursor:pointer;min-height:48px;border-radius:14px;padding:8px 18px;border:1.5px solid var(--line);background:var(--card)}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+nav button{border:0;background:none;color:var(--mute);padding:0 10px}nav .logo{font-size:28px;font-weight:700;color:var(--pri)}
+.main{background:var(--pri);border-color:var(--pri);color:var(--on);font-weight:700}
+.hero{background:#2F46C8;color:#fff;border-radius:28px;padding:clamp(22px,5vw,44px)}.hero h1{margin:0;font-size:clamp(28px,6vw,46px);line-height:1.4}
+.hero button{border:0;background:#fff;color:#17213F;font-weight:700;margin-inline-end:8px;margin-top:8px}.hero .sun{background:var(--sun)}
+.map{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 10px}.map i{width:16px;height:16px;border-radius:50%;border:1.5px solid #ffffff88}.map .g{background:#5EE0A0;border-color:#5EE0A0}.map .r{background:#FF9B93;border-color:#FF9B93}
+h2{font-size:21px;font-weight:500;margin:4px 0;white-space:pre-line}h3{margin:0;font-size:20px}
+.list{background:var(--card);border-radius:20px;border:1.5px solid var(--line);overflow:hidden}
+.list>*{width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:14px 18px;display:block;text-align:right}.list>:last-child{border:0}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:18px}
+.opt{display:flex;gap:12px;align-items:center;text-align:right}.opt b{flex:none;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--pri);color:var(--pri);display:grid;place-items:center;font-size:14px}
+.sel,.ok,.no{border-width:2px}.sel{border-color:var(--pri)}.sel b{background:var(--pri);color:var(--on)}.ok{background:var(--ok);border-color:var(--okl)}.no{background:var(--no);border-color:var(--nol)}
+.hint{border-inline-start:6px solid var(--sun)}small{color:var(--mute)}
+svg{width:220px;max-width:100%;align-self:center}.bar{height:8px;background:var(--line);border-radius:8px}.bar div{height:8px;background:var(--pri);border-radius:8px}
+a{color:var(--pri);text-decoration:none}main{max-width:1100px}
+header,footer{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}header .logo{font-size:28px;font-weight:700;margin-inline-end:auto}header a,footer a{color:var(--mute);padding:8px 0}header a.on{color:var(--pri);font-weight:700}
+footer{border-top:1px solid var(--line);padding-top:16px;justify-content:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 22px;border-radius:14px;font-weight:700;background:var(--pri);color:var(--on)}.hero .btn{background:var(--sun);color:#17213F;margin:8px 0 0 8px}.hero .btn+.btn{background:#fff}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+input{font:inherit;width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px}
+.shell{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;align-items:start}.side{display:flex;flex-direction:column;gap:4px;position:sticky;top:16px}.side button{border:0;background:none;text-align:right}.side .on{background:var(--pri);color:var(--on)}.view{display:flex;flex-direction:column;gap:20px}
+@media(max-width:720px){.shell{display:block;padding-bottom:80px}.side{position:fixed;left:0;right:0;bottom:0;top:auto;flex-direction:row;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}.side button{padding:4px;font-size:12px;text-align:center}.side .logo{display:none}}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:4;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}header a:not(.logo){padding:4px 12px;border-radius:99px}header a.on:not(.logo){background:var(--pri);color:var(--on)}
+@media(max-width:720px){header{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px;align-items:center}.split .box{color:var(--ink);box-shadow:0 18px 40px #0b123655}.split h2{font-size:18px}
+main h3{margin-top:14px}.cols>.box{border-top:5px solid var(--pri)}.cols>.box:nth-child(2){border-top-color:var(--sun)}.cols>.box:nth-child(3){border-top-color:var(--okl)}
+.view .list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;background:none;border:0;overflow:visible}.view .list>*{background:var(--card);border:1.5px solid var(--line);border-radius:18px}
+.opt{min-height:58px}.opt:enabled:hover,.view .list>button:hover{border-color:var(--pri)}
+.qmap{display:flex;flex-wrap:wrap;gap:6px}.qmap button{min-height:36px;width:36px;padding:0;border-radius:10px;font-size:13px}.qmap .a{background:var(--line)}.qmap .g{background:var(--ok);border-color:var(--okl)}.qmap .r{background:var(--no);border-color:var(--nol)}.qmap .f{border:3px solid var(--sun)}.qmap .cur{outline:3px solid var(--pri)}
+</style></head><body><main id="app"><p>لو الرسالة دي فضلت ظاهرة، افتح الموقع في متصفح Safari. معاينة الملفات على الآيفون لا تشغّل الموقع.</p></main>
+<script>
+const CATS=['الحساب','الجبر والمقارنة','الأنماط'];
+const C='القيمة الأولى أكبر|القيمة الثانية أكبر|القيمتان متساويتان|المعطيات غير كافية';
+const cmp=(a,b)=>`قارن بين\nالقيمة الأولى: ${a}\nالقيمة الثانية: ${b}`;
+// [القسم، السؤال، الاختيارات، رقم الإجابة، الشرح، النمط]
+const Q=[
+[0,'مع محمد ٢٢٠٠ ريال من فئة ٥٠٠ و٢٠٠، وعدد الأوراق ٨. كم ورقة من فئة ٢٠٠؟','٦|٧|٨|٩',0,'ورقتان ٥٠٠ = ١٠٠٠، و٦ أوراق ٢٠٠ = ١٢٠٠.'],
+[0,'مع خالد ١٤٠ ريالًا من فئة ٥ و١٠، ومجموع الأوراق ١٨. كم ورقة من فئة ٥؟','٦|٨|٧|٩',1,'لو كلها ١٠ لكانت ١٨٠. الفرق ٤٠ ÷ ٥ = ٨.'],
+[0,'شخص معه ٤٨٠ ريالًا من فئات ١٠ و٥٠ و١٠٠، وعدد أوراق كل فئة متساوٍ. كم ورقة لكل فئة؟','٣|٤|٥|٦',0,'٤٨٠ ÷ ١٦٠ = ٣.'],
+[0,'شخص يملك ١٢ ريالًا من فئة ريال ونصف ريال، ومجموع القطع ١٥. كم قطعة نصف ريال؟','٣|٦|٨|٩',1,'لو كلها ريال لكانت ١٥. الفرق ٣ ÷ ٠٫٥ = ٦.'],
+[1,'عمر خالد الآن ضعف عمر سالم، وقبل ٦ سنوات كان أربعة أضعافه. كم عمر خالد الآن؟','١٠|١٨|١٧|١٥',1,'٢س − ٦ = ٤(س − ٦)، إذن س = ٩ وخالد ١٨.'],
+[1,'أب عمره ٦ أمثال عمر ابنه، وبعد ٢٠ سنة يصبح عمر الابن نصف عمر الأب. ما عمر الأب الآن؟','٢٤|٣٠|٣٤|٣٦',1,'٢(س + ٢٠) = ٦س + ٢٠، إذن س = ٥ والأب ٣٠.'],
+[1,'عمر الأب ٤٩ وعمر ابنه ١١. بعد كم عام يصبح عمر الابن ثلث عمر أبيه؟','٩|٨|١١|٣',1,'٤٩ + س = ٣(١١ + س)، إذن س = ٨.'],
+[1,'مجموع عمري أحمد ومحمد ٢٠، وبعد سنتين يصبح عمر محمد ضعف عمر أحمد. ما عمر محمد الآن؟','١٤|٨|٦|١٦',0,'بعد سنتين المجموع ٢٤: أحمد ٨ ومحمد ١٦، فمحمد الآن ١٤.'],
+[1,'عمر الأب ٥٠ وأعمار أبنائه ٣ و٥ و١٠. بعد كم عام يساوي عمره مجموع أعمارهم؟','١٦|١٨|٣٢|٦١',0,'٥٠ + س = ١٨ + ٣س، إذن س = ١٦.'],
+[0,'أعطت سلمى نصف ما لديها لأختها ثم أخذت من أبيها ١٨ ريالًا فأصبح معها ٦٦. كم كان معها؟','٩٠|٩٦|٨٠|٧٦',1,'(٦٦ − ١٨) × ٢ = ٩٦.'],
+[1,'إذا كانت (س+٣)/(ص+٣) = ١/٢\n'+cmp('ص − س','س + ٣'),C,2,'ص + ٣ = ٢(س + ٣)، إذن ص − س = س + ٣.'],
+[1,'إذا كان س + ص = ع/٢ فإن ٢س =','ع − ٢ص|ع + ٢ص|ع + ص|ع − ص',0,'بالضرب في ٢: ٢س + ٢ص = ع.'],
+[0,'يوسف لديه أكثر من منصور بـ٢٠٠، ومنصور أقل من خالد بـ١٥٠، ومع خالد ١١٠٠ ريال. كم مع يوسف؟','١١٥٠|١٢٠٠|١٢٥٠|١٣٠٠',0,'منصور ٩٥٠، ويوسف ١١٥٠.'],
+[2,'أوجد قيمة س في النمط','٣٠|٣٤|٣٥|٣٧',1,'الفروق ٣، ٤، ٥ ... إذن س = ٢٦ + ٨ = ٣٤.','١ ٤ ٨ ١٣ ١٩ ٢٦ س ٤٣'],
+[2,'ما قيمة س في النمط؟','٣٩|٤١|٤٥|٤٧',0,'كل عدد مجموع سابقيه: ١٥ + ٢٤ = ٣٩. تنبيه: العدد ٤٣ المطبوع لا يتفق مع النمط، والأرجح أنه ٦٣.','٣ ٣ ٦ ٩ ١٥ ٢٤ س ٤٣'],
+[2,'ما قيمة س في النمط؟','١٥|١٢|١٦|١٨',2,'الفرق بين كل قطاعين متقابلين ١٠، إذن س = ٦ + ١٠ = ١٦.','٣ ٧ ٩ ٦ ١٣ ١٧ ١٩ س'],
+[1,'إذا كان س² − ص² = ل ، س + ص = م ، فما قيمة س − ص؟','ل م|ل + م|ل ÷ م|م ÷ ل',2,'س² − ص² = (س − ص)(س + ص).'],
+[0,'الساعة ٨ صباحًا. كم تكون بعد ٥٤٠٠ دقيقة؟','٨ مساءً|٦ صباحًا|٢ صباحًا|٢ مساءً',2,'٩٠ ساعة = ٣ أيام و١٨ ساعة.'],
+[0,'في برقية أول ١٥ كلمة بريالين، وكل كلمة بعدها ١٢٫٥ هللة. كم كلمة في برقية ثمنها ٥ ريالات؟','٣٦|٤٠|٣٩|٣٠',2,'٣٠٠ ÷ ١٢٫٥ = ٢٤، ثم ١٥ + ٢٤ = ٣٩.'],
+[0,'تقاضى محمود ١١٢٥ ريالًا، وأجر الساعة ٧٥. كم ساعة عمل؟','١٣|١٤|١٥|١٦',2,'١١٢٥ ÷ ٧٥ = ١٥.'],
+[1,'ما قيمة |-٦| − |-٨| ؟','-٢|٢|١٤|-١٤',0,'٦ − ٨ = -٢.'],
+[0,'مقابلة لـ٤٥٠ طالبًا، ومع كل ١٥ طالبًا معلمان. كم عدد المعلمين؟','٨٠|٧٠|٦٠|٥٠',2,'(٤٥٠ ÷ ١٥) × ٢ = ٦٠.'],
+[1,'إذا كان ٤ص + ٨ < ٥ص + ٥ فأي الآتي صحيح؟','ص > ٣|ص > -٣|ص < ٣|ص < ٢',0,'بطرح ٤ص و٥: ٣ < ص.'],
+[1,'عددان صحيحان موجبان حاصل ضربهما ٧٢، والعدد الثاني < ٨\n'+cmp('العدد الأول','٩'),C,0,'الثاني ١ أو ٢ أو ٣ أو ٤ أو ٦، فالأول ١٢ على الأقل.'],
+[1,'عدد ضرب في نفسه وأضيف إليه ثلاثة أمثاله. أي العبارات تمثل ذلك؟','٦س²|٣س + ١|س(س + ٣)|٦س + ٣',2,'س² + ٣س = س(س + ٣).'],
+[1,'عدد ضرب في نفسه ثم جمع عليه ضعفه، فالناتج','س² − ٢س|س² + ٢س|س² + س|س + ٢س',1,'ضعف العدد ٢س.'],
+[0,'أب يعطي ابنه ٨ ريالات عن كل ٨٠ ريالًا يجمعها. كم يعطيه إذا جمع ٨٢٠؟','٨٠|٨٢|٨٨|٩٢',0,'في ٨٢٠ عشر مجموعات كاملة: ١٠ × ٨ = ٨٠.'],
+[0,'تذكرة الطفل نصف تذكرة البالغ. ذهب أحمد وزوجته وأبناؤه الخمسة ودفعوا ٤٥٠. كم تذكرة البالغ؟','١٠٠|١٣٤|١٥٩|٢٣٣',0,'العائلة = ٤٫٥ تذكرة بالغ.'],
+[1,'إذا كان |٤س| = ٢٠ فإن س =','-٥|٥|±٥|±٢٠',2,'٤س = ±٢٠.'],
+[1,'عدد ضرب في نفسه ثم أضيف إليه ٤ وطرحنا منه ٤ أمثاله، فيصبح','(ل + ٢)²|(ل − ٢)²|ل² − ٨|٤ − ل',1,'ل² − ٤ل + ٤ = (ل − ٢)².'],
+[0,'جريدة تنتج ٦٠٠ نسخة في الأسبوع. كم تنتج في السنة تقريبًا؟','٣٠٠٠|٣٠٠٠٠|٣٦٠٠٠|٢٥٠٠٠',1,'٦٠٠ × ٥٢ = ٣١٢٠٠ وأقرب اختيار ٣٠٠٠٠. السؤال الأصلي لم يذكر «تقريبًا».'],
+[1,'س + ١/س = (س² + ١)/س . قيم س التي تحقق المعادلة هي','كل الأعداد ما عدا الصفر|صفر|١ أو -١|١',0,'الطرفان متطابقان لكل س ≠ ٠.'],
+[1,'إذا كان −س/٣ > ٨\n'+cmp('س','-٢٤'),C,1,'بالضرب في -٣ تنعكس الإشارة: س < -٢٤.'],
+[0,'أي مما يلي يقبل القسمة على ٧ و٣ و٥؟','١٠٥|١٢٠|٢٤٠|٣٥',0,'٣ × ٥ × ٧ = ١٠٥.'],
+[0,'محمد يقابل والده ٣ مرات في الأسبوع. كم مرة في السنة (٣٦٤ يومًا)؟','١٥٢|١٥٦|١٥٤|١٥٠',1,'٥٢ أسبوعًا × ٣ = ١٥٦.'],
+[0,'ترك فهد سيارته من ٢:٠٥ إلى ٧:٤٥ مساءً، والساعة أو جزء منها بريالين. كم يدفع؟','٨|١٠|١٢|١٤',2,'المدة ٥ ساعات و٤٠ دقيقة تحسب ٦ ساعات.'],
+[0,'٣٠٠ طالب في ٣ فصول، وكل فصل يقل عن الثاني بـ٣ طلاب. كم طلاب أكبر فصل؟','٩٧|١٠٠|١٠٣|١٠٦',2,'الأوسط ١٠٠، والأكبر ١٠٣.'],
+[1,'ذهب ٥ أشخاص لحفلة ودفعوا ١٠٠٠ ريال\n'+cmp('٤٠٠ ريال','ما يدفعه شخصان'),C,3,'لم يُذكر أنهم دفعوا بالتساوي.'],
+[0,'اشترى محمد ٣٣ كتابًا بـ٧٩٢ ريالًا. كم سعر الكتاب؟','٢٠|٢٤|٢٨|٣٢',1,'٧٩٢ ÷ ٣٣ = ٢٤.'],
+[0,'مبلغ يمكن توزيعه بالتساوي على ٨ أو ٩ أو ١٢ شخصًا بلا باقٍ هو','٤٤٠|٤٨٠|٨٦٤|٤٣٤',2,'يجب أن يقبل القسمة على ٧٢: ٨٦٤ = ٧٢ × ١٢.'],
+[0,'محمد في الصف الثالث بالطابور، وخلفه ١٨ صفًا وأمامه صفان، وفي كل صف ١٨ طالبًا. كم العدد الكلي؟','٣٦٠|٣٧٨|٢٤٠|٤٢٠',1,'(٢ + ١ + ١٨) × ١٨ = ٣٧٨.'],
+[0,'الساعة ٩ مساءً. كم تكون بعد ١٦ ساعة؟','١ مساءً|١ صباحًا|٦ مساءً|٦ صباحًا',0,'٩ مساءً + ١٢ ساعة = ٩ صباحًا، ثم ٤ ساعات.'],
+[1,'ع = ٢س ، ص = ٦س + ١ . أوجد ع بدلالة ص','ع = (ص − ١)/٣|ع = ص/٣|ع = ٣ص + ٣|ع = ص + ١/٣',0,'ص = ٣ع + ١.'],
+[1,'أ + ب = ٢٨ ، أ − ب = ١٤ . أوجد أ × ب','١٤٧|٥٦|١٢١|٤٢',0,'أ = ٢١ ، ب = ٧.'],
+[0,cmp('١ سم','١٥ ملم'),C,1,'١ سم = ١٠ ملم.'],
+[0,cmp('٢٠٠٠ ملم','٢ متر'),C,2,'٢ متر = ٢٠٠٠ ملم.'],
+[0,'أحمد و٦ من أصدقائه فاتورتهم ٣٧١٠ ويدفعون بالتساوي\n'+cmp('ما يدفعه الشخص','٥٣٠'),C,2,'٣٧١٠ ÷ ٧ = ٥٣٠.'],
+[2,'ساعة تدق دقة عند الساعة ١ ودقتين عند ٢ وهكذا. كم مجموع الدقات من ١١:٤٥ إلى ٨؟','٣٦|٤٨|٥٢|٧٢',1,'١٢ + (١ + ٢ + ... + ٨) = ٤٨.'],
+[0,'١٣ عدد أولي، وبتبديل رقميه يصبح ٣١ وهو أولي. كم عددًا من رقمين أقل من ٥٠ له نفس الخاصية؟','٥|٦|٧|٤',0,'١١، ١٣، ١٧، ٣١، ٣٧.'],
+[1,'إذا كان س² − ٢س + ١ = ٠\n'+cmp('س','١'),C,2,'(س − ١)² = ٠.'],
+[0,'اشترت مريم ساعات بـ١٨٠٠٠ ريال وربحت من بيعها ٤٥٠٠، وربح الساعة ٢٢٥. كم ساعة اشترت؟','٢٠|٢٥|٣٠|٣٥',0,'٤٥٠٠ ÷ ٢٢٥ = ٢٠.'],
+[0,'كم عددًا أوليًا من ١ إلى ٣٠؟','٧|١٠|١١|١٣',1,'٢، ٣، ٥، ٧، ١١، ١٣، ١٧، ١٩، ٢٣، ٢٩.'],
+[0,'الأول دفع ١٢٠٠ وقسطًا شهريًا ٥٠٠، والثاني دفع ١٥٠٠ وقسطًا ٢٠٠\n'+cmp('ما دفعه الأول في السنة','ما دفعه الثاني في السنة'),C,0,'٧٢٠٠ مقابل ٣٩٠٠.'],
+[0,'في مسرح على يمين محمد ٦ أشخاص ويساره ٨، وأمامه ٩ صفوف وخلفه ١١. كم عدد المقاعد؟','٢٨٠|٣٠٠|٣١٥|٣٣٠',2,'(٦ + ٨ + ١) × (٩ + ١١ + ١) = ٣١٥.'],
+[1,'إذا كانت س ≠ ٠\n'+cmp('(٣س/٢)²','٢س²'),C,0,'٩س²/٤ = ٢٫٢٥س² وهي أكبر من ٢س².'],
+// === أسئلة مضافة من ملفات المفكر (الدفعة الأولى: الأسئلة النصية المؤكدة) ===
+[0,'في مكتبة يستوعب الرف ٣٠ كتابًا، كم رفًا نحتاج لوضع ١٢٥ كتابًا؟','٤|٥|٦|٧',1,'١٢٥ ÷ ٣٠ = ٤ والباقي ٥، لذا نحتاج ٥ أرفف.'],
+[0,'اشترى أحمد كرة بسعر ٤٠ ريالًا وكان سعرها الأصلي ٨٠ ريالًا، كم نسبة الخصم؟','٢٥٪|٤٠٪|٥٠٪|٦٥٪',2,'مقدار الخصم ٤٠ من ٨٠ = ٥٠٪.'],
+[0,'عاملان حفرا ١ متر مكعب في يوم، فإذا كان عمق البئر ٤٢ مترًا، كم يومًا يستغرق عامل واحد في حفر البئر كاملًا؟','٤٢|٨٤|٨٦|٩٦',1,'عاملان = ٤٢ يومًا، إذن عامل واحد يستغرق ضعف المدة = ٨٤ يومًا.'],
+[1,'إذا كان ٥س + ٣ص = ١١ ، ٣س + ٥ص = ٢١، أوجد المتوسط الحسابي لـ س و ص','١|٠|٤|٢',3,'بجمع المعادلتين: ٨(س+ص) = ٣٢ إذن س+ص = ٤، والمتوسط = ٤ ÷ ٢ = ٢.'],
+[0,'في شارع ما ١١ عمودًا، وبين كل عمود وآخر ٤٠ مترًا، فكم مترًا بين العمود الأول والأخير؟','٤٠٠|٤٢٠|٤٤٠|٤٨٠',0,'عدد المسافات = ١١ − ١ = ١٠، إذن ١٠ × ٤٠ = ٤٠٠ متر.'],
+[2,'أوجد الحد السادس في المتتابعة: ١ ، ٢ ، ٤ ، ٧ ، ١١','١٦|١٤|١٥|١٧',0,'الفروق تتزايد: +١، +٢، +٣، +٤، +٥، إذن ١١ + ٥ = ١٦.'],
+[1,'قبل ٢٠ سنة كان سدس عمر أحمد يساوي عمر خالد، إذا كان عمر أحمد الآن ٥٠ سنة فكم عمر خالد الآن؟','١١|١٥|٢٠|٢٥',3,'قبل ٢٠ سنة كان عمر أحمد ٣٠ وسدسه ٥ (عمر خالد)، فالآن عمر خالد ٥ + ٢٠ = ٢٥.'],
+[0,'شارك أحمد ومحمد في مسابقة، ففاز محمد بـ ٦ ريالات بينما فاز أحمد بنصف ما فاز به محمد، ما المجموع الكلي للجائزة؟','٣|٦|٨|٩',3,'أحمد فاز بـ ٣ ريالات، والمجموع = ٦ + ٣ = ٩ ريالات.'],
+[0,'شخص لديه قطعة أرض مساحتها ٤٤٥٢ م²، أخذ نصفها مزرعة وقسّم الباقي لـ ٣ أقسام متساوية\n'+cmp('مساحة القسم الواحد','سدس مساحة الأرض'),C,2,'ثلث النصف = ١/٣ × ١/٢ = ١/٦، فالقيمتان متساويتان.'],
+[1,'إذا كان س عدد حقيقي و س³ = ١٢٥\n'+cmp('س','٣'),C,0,'س = ٥ وهي أكبر من ٣.'],
+[0,'إذا كان متوسط أربعة أعداد فردية متتالية = ١٠، فما متوسط آخر عددين؟','١٠|١٢|٢٤|٣٢',1,'الأعداد هي ٧، ٩، ١١، ١٣، ومتوسط آخر عددين = ١٢.'],
+[1,'إذا كان متوسط الأعداد (٥ ، ٦ ، ٩ ، س) يساوي ٩، فما قيمة س؟','١٢|١٤|١٦|١٨',2,'المجموع = ٤ × ٩ = ٣٦، إذن س = ٣٦ − ٢٠ = ١٦.'],
+[0,'إذا كان مصنع يستغرق ٤٠ يومًا لإنتاج منتج، وإذا زاد ساعات العمل إلى ١٠ بدلًا من ٨ يوميًا فإن التغير في عدد الأيام سيكون؟','١٠|٨|١٢|١١',1,'تناسب عكسي: (٤٠ × ٨) ÷ ١٠ = ٣٢ يومًا، والتغير = ٤٠ − ٣٢ = ٨ أيام.'],
+[0,'سلك طوله ٢٠ سم صُنع منه مربع، ما مساحة المربع؟','١٥ سم²|٢٠ سم²|٢٥ سم²|٣٠ سم²',2,'طول الضلع = ٢٠ ÷ ٤ = ٥، والمساحة = ٥ × ٥ = ٢٥.'],
+[0,'لدى سلمى أخت أكبر منها بـ ٨ سنوات وأخت أصغر منها بسنتين وحاصل ضرب عمري أختيها = ٥٦، فكم عمر سلمى؟','٨|٩|٦|٤',2,'العددان اللذان فرقهما ١٠ وحاصل ضربهما ٥٦ هما ١٤ و٤، إذن عمر سلمى = ٤ + ٢ = ٦.'],
+[0,'موقف سيارات يتسع لـ ٤٣٢ سيارة مقسمة إلى ٦ أجزاء (٧٢ موقفًا لكل جزء) بالترتيب: أحمر، أبيض، أخضر، أصفر، أسود، أزرق. ما لون الموقف رقم ٣٦٠؟','أبيض|أسود|أزرق|أصفر',1,'٣٦٠ ÷ ٧٢ = ٥، واللون الخامس هو أسود.'],
+[0,'إذا كان ٣ أمثال عمر محمد أقل من عمر والده بـ ٣ سنوات، فكم عمر والده إذا كان عمر محمد الآن ١٥ سنة؟','٤٥|٤٦|٤٨|٤٩',2,'٣ × ١٥ = ٤٥، وعمر الأب = ٤٥ + ٣ = ٤٨.'],
+[0,'قيمة ١٠ قطع فضية وقطعة ذهبية تساوي ٣ قطع ذهبية\n'+cmp('قيمة قطعة واحدة ذهبية','قيمة ٥ قطع فضية'),C,2,'١٠ فضية = ٢ ذهبية، إذن ١ ذهبية = ٥ فضية.'],
+[0,'قارن بين\nالقيمة الأولى: ٤٠٪ من ٦٠\nالقيمة الثانية: ٦٠٪ من ٤٠',C,2,'كلاهما يساوي ٢٤.'],
+[0,'دفع أحمد ٤٥٪ من تكلفة بناء مسجد وفهد ٢٥٪ وتبقى ٣٦٠٠٠٠ ريال، كم تكلفة المسجد كاملة؟','١٢٠٠٠٠٠|١٨٠٠٠٠٠|٢٤٠٠٠٠٠|٣٠٠٠٠٠٠',0,'المتبقي ٣٠٪ = ٣٦٠٠٠٠، إذن الكل = ٣٦٠٠٠٠ × ١٠ ÷ ٣ = ١٢٠٠٠٠٠.'],
+[0,'خزان يحوي ثُمنه ماءً، إذا أضفنا له ٦٣ لترًا امتلأ كله، فكم سعة الخزان؟','٧٢ لتر|٨٢ لتر|٨٣ لتر|٦٥ لتر',0,'٧/٨ = ٦٣ لترًا، إذن الثُمن = ٩، والسعة الكاملة = ٩ × ٨ = ٧٢.'],
+[0,'ما العدد الذي إذا قسمته على ٥ و ٤ كان الباقي ٢؟','٢٤|٢٢|٢٥|٤٨',1,'المضاعف المشترك الأصغر لـ ٥ و ٤ هو ٢٠، زائد ٢ = ٢٢.'],
+[0,'بدأ الاختبار الساعة ٨:٠٠ صباحًا وانتهى ٩:٥٥ صباحًا، المدة الفعلية للإجابة ٩٠ دقيقة وبين كل قسمين استراحة ٥ دقائق. كم عدد أقسام الاختبار؟','٢|٤|٦|٨',2,'مدة الاستراحات = ١١٥ − ٩٠ = ٢٥ دقيقة = ٥ استراحات، إذن عدد الأقسام = ٦.'],
+[0,'إذا أجاب طالب على ٣٠ سؤالًا وهي تمثل ٦٠٪ من الاختبار، كم عدد الأسئلة التي لم يجب عنها؟','١٠|١٥|٢٠|٣٠',2,'٦٠٪ = ٣٠ سؤالًا، إذن ١٠٪ = ٥ أسئلة، والمتبقي ٤٠٪ = ٢٠ سؤالًا.'],
+[0,'صندوق يحتوي على ٦٠ برتقالة، وكل ١٢ برتقالة بها ٨ صالحة، كم عدد البرتقالات الفاسدة؟','١٢|١٦|١٨|٢٠',3,'كل ١٢ بها ٤ فاسدة، و٦٠ ÷ ١٢ = ٥ مجموعات، إذن ٥ × ٤ = ٢٠ فاسدة.'],
+[0,'عمر هند بعد ٩ سنوات = مثلي عمرها قبل ٣ سنوات، فكم عمر هند الآن؟','١٥|١٢|٩|٣',0,'س + ٩ = ٢(س − ٣)، إذن س = ١٥.'],
+[0,'يبلغ عدد الموظفين ١٥ موظفًا، اللجنة الأولى تضم ١٠ والثانية ٨، كم عدد المشتركين في اللجنتين؟','٣|٥|٩|١٢',0,'(١٠ + ٨) − ١٥ = ٣.'],
+[0,'برميل مملوء إلى النصف وزنه ٢٥٠، وإلى ثلاثة أرباعه وزنه ٣٠٠، كم وزنه فارغًا؟','١٥٠|١٠٠|١٨٠|٢٠٠',0,'ربع البرميل = ٥٠، إذن نصفه = ١٠٠، والفارغ = ٢٥٠ − ١٠٠ = ١٥٠.'],
+[0,'أب عمره ٣٦ وأعمار أطفاله ١٤، ١٠، ٤. بعد كم سنة يساوي مجموع أعمارهم عمر الأب؟','٢|٣|٤|٥',2,'٣٦ + س = ٢٨ + ٣س، إذن ٢س = ٨ ومنها س = ٤.'],
+[0,'رحلة فيها ٤٥٠ طالبًا، وكل ١٥ طالبًا معهم معلمان، فكم عدد المعلمين؟','١٠|٣٠|٤٥|٦٠',3,'(٤٥٠ ÷ ١٥) × ٢ = ٦٠.'],
+[0,'نادي به ٥٠ مشتركًا، ٣٠ كرة قدم و٢٦ سباحة و٦ غير مشتركين في أي منهما، كم المشتركين في اللعبتين؟','٠|٨|١٢|٤',2,'المشتركون في إحدى اللعبتين = ٤٤، إذن (٣٠ + ٢٦) − ٤٤ = ١٢.'],
+[0,'إذا كان عمر محمد أكبر من وليد، ووليد أصغر من علي\n'+cmp('عمر محمد','عمر علي'),C,3,'لا توجد علاقة مباشرة بين محمد وعلي.'],
+[0,'إذا كان الصفر أكبر عدد، فإن باقي الأعداد؟','موجبة|سالبة|سالبة وموجبة|نصفها سالبة',1,'أي عدد أصغر من الصفر هو عدد سالب.']
+];
+const SK=['مسائل العملات','الأعمار','الأنماط','المقارنات','الوقت والساعة','الجبر','الحساب والمسائل اللفظية','الأعداد وخواصها'];
+const TIP=['افترض أن كل الأوراق من فئة واحدة، ثم اقسم الفرق على فرق الفئتين.','رمز لعمر واحد بـ س، ولا تنس أن السنوات تضاف للجميع.','قارن الفروق بين الأعداد المتتالية، ثم مجموع السابقين، ثم القطاعات المتقابلة.','بسّط المعطى، ثم احسب القيمتين قبل الحكم.','حوّل الكل لنفس الوحدة: دقائق أو ساعات أو أيام.','اكتب المعطى كمعادلة وبسّطها، أو جرّب الاختيارات.','حدّد المطلوب، ثم رتّب العمليات واحدة واحدة.','راجع قابلية القسمة وتعريف العدد الأولي.'];
+// مهارة كل سؤال بالترتيب
+let S=[...'0000111116356222546656535566556537446367645533347367363666562163366661613366766616616637'];
+const ar=n=>n.toLocaleString('ar-EG',{useGrouping:false}),$=document.getElementById('app'),L=['أ','ب','ج','د'],ALL=Q.map((_,k)=>k);
+let done={};try{done=JSON.parse(localStorage.getItem('qd2'))||{}}catch(e){}
+let list=[],i=0,picks=[],step=0,end=0,timer;
+let inside=false,tab='dash';
+const PUB=[['home','الرئيسية'],['courses','الدورات'],['try','جرّب مجانًا'],['prices','الأسعار'],['faq','الأسئلة الشائعة'],['login','تسجيل الدخول']];
+const APP=[['dash','لوحتي'],['train','التدريب'],['exam','الاختبارات'],['mistakes','أخطائي'],['progress','تقدّمي'],['account','حسابي']];
+const show=(h,pg)=>{$.innerHTML=inside?`<div class="shell"><nav class="side"><a class="logo" href="#home"><h3>قدّها</h3></a>${APP.map(([f,n])=>`<button class="${f===tab?'on':''}" onclick="open_('${f}')">${n}</button>`).join('')}</nav><div class="view">${h}</div></div>`:`<header><a class="logo" href="#home">قدّها</a>${PUB.map(([f,n])=>`<a class="${f===(pg||'try')?'on':''}" href="#${f}">${n}</a>`).join('')}</header>${h}<footer>${[['contact','تواصل معنا'],['privacy','سياسة الخصوصية'],['terms','الشروط'],['refund','الاسترجاع']].map(([f,n])=>`<a href="#${f}">${n}</a>`).join('')}</footer>`;scrollTo(0,0)};
+let place=false,sure=false,flags=[];try{flags=JSON.parse(localStorage.getItem('qdflag'))||[]}catch(e){}
+const stop=()=>{clearInterval(timer);end=0;place=false;sure=false};
+const ICON=['💰','👨‍👦','🔷','⚖️','⏰','✖️','🧮','🔢'];
+const load=(n,d)=>{try{return JSON.parse(localStorage.getItem(n))||d}catch(e){return d}},put=(n,v)=>{try{localStorage.setItem(n,JSON.stringify(v))}catch(e){}};
+let rev=load('qdrev',{}),log=load('qdlog',{}),examDay=load('qdexam',''),mine=load('qdmine',[]);
+const today=()=>new Date().toLocaleDateString('en-CA'),DAY=864e5,dueNow=()=>Object.keys(rev).map(Number).filter(k=>Q[k]&&rev[k].due<=today());
+const later=n=>new Date(Date.now()+n*DAY).toLocaleDateString('en-CA');
+// خطأ: مراجعة بعد يوم ثم ٣ ثم ٧ أيام
+function track(k,ok){const d=today(),r=rev[k];(log[d]=log[d]||[]).includes(k)||log[d].push(k);if(!ok)rev[k]={s:0,due:later(1)};else if(r&&r.due<=d){if(++r.s>2)delete rev[k];else r.due=later([1,3,7][r.s])}put('qdrev',rev);put('qdlog',log)}
+const save=(k,ok)=>{track(k,ok);done[k]=+ok;try{localStorage.setItem('qd2',JSON.stringify(done))}catch(e){}};
+const wrong=()=>ALL.filter(k=>done[k]===0),of=n=>ALL.filter(k=>+S[k]===n);
+function skills(){return `<div class="list">${SK.map((name,n)=>{const q=of(n),d=q.filter(k=>k in done),g=d.filter(k=>done[k]).length;return `<button onclick="train(${n})"><span class="row"><b>${ICON[n]} ${name}</b><small>${d.length?`${ar(g)} صح من ${ar(d.length)} محلول`:`${ar(q.length)} أسئلة`}</small></span><div class="bar"><div style="width:${g/q.length*100}%"></div></div></button>`}).join('')}</div>`}
+function dash(){stop();let placed=false,last=null;try{placed=!!localStorage.getItem('qdplace');last=localStorage.getItem('qdlast')}catch(e){}
+show(`<button class="main" onclick="resume()">${Object.keys(done).length?'كمّل من مكانك':'ابدأ التدريب'}</button>${placed?'':`<div class="box"><h3>حدد مستواك</h3><div>سؤال من كل مهارة، ونقترح عليك من أين تبدأ.</div><button onclick="placement()">ابدأ الاختبار</button></div>`}${plan()}${flags.length?`<button onclick="start([...flags])">★ الأسئلة المعلّمة (${ar(flags.length)})</button>`:''}<h3>المهارات</h3>${skills()}`)}
+function resume(){let n=null;try{n=localStorage.getItem('qdlast')}catch(e){}n&&of(+n).some(k=>!(k in done))?train(+n):train()}
+function start(l){list=l;i=0;picks=[];step=0;ask()}
+function train(n){stop();try{localStorage.setItem('qdlast',n===undefined?'':n)}catch(e){}let l=n===undefined?ALL:of(n),f=l.findIndex(k=>!(k in done));start(f>0?l.slice(f).concat(l.slice(0,f)):l)}
+function mistakes(){stop();const due=dueNow(),all=Object.keys(rev).length;show(`<div class="box narrow"><h3>أخطائي</h3><div>مستحق اليوم: ${ar(due.length)}، وفي جدول المراجعة: ${ar(all)}</div><small>السؤال الغلط يرجع بعد يوم، ثم ٣ أيام، ثم ٧ أيام.</small>${due.length?'<button class="main" onclick="start(dueNow())">راجع المستحق اليوم</button>':''}${wrong().length?'<button onclick="start(wrong())">راجع كل الأخطاء الآن</button>':''}</div>`)}
+function exam(){stop();end=Date.now()+25*60000;timer=setInterval(tick,1000);const l=[...ALL];for(let a=l.length-1;a>0;a--){const b=Math.random()*(a+1)|0;[l[a],l[b]]=[l[b],l[a]]}start(l.slice(0,20))}
+function left(){const t=Math.max(0,Math.round((end-Date.now())/1000));return ar(t/60|0)+':'+(t%60<10?'٠':'')+ar(t%60)}
+function tick(){if(Date.now()>=end)return report();const e=document.getElementById('t');if(e)e.textContent=left()}
+function circle(s){const a=s.split(' '),first=7;return `<svg viewBox="-105 -105 210 210"><g stroke="currentColor" fill="none"><circle r="100"/><path d="M0-100V100M-100 0H100M-71-71L71 71M71-71L-71 71"/></g>${a.map((v,k)=>{const t=(((k+first)%8)*45-67.5)*Math.PI/180;return `<text x="${70*Math.cos(t)}" y="${70*Math.sin(t)+7}" text-anchor="middle" fill="currentColor" font-size="20">${v}</text>`}).join('')}</svg>`}
+const opts=(k,p,reveal,click)=>Q[k][2].split('|').map((x,n)=>{const m=reveal?n===Q[k][3]?'ok':n===p?'no':'':n===p?'sel':'';return `<button class="opt ${m}" ${click?`onclick="choose(${n})"`:'disabled'}><b>${L[n]}</b><span>${x}</span>${m==='ok'?' ✓':m==='no'?' ✗':''}</button>`}).join('');
+function ask(){const k=list[i],[,t,,a,e,w]=Q[k],p=picks[i],answered=p!==undefined,quiet=end||place,reveal=!quiet&&answered,left_=list.filter((_,n)=>picks[n]===undefined).length;
+$.innerHTML=`<div class="narrow"><div class="row"><button onclick="quit()">خروج</button><small>${ICON[S[k]]} ${SK[S[k]]}</small>${end?`<b id="t">${left()}</b>`:`<small>${ar(i+1)} من ${ar(list.length)}</small>`}</div><div class="box"><h2>${t}</h2></div>${w?circle(w):''}${opts(k,p,reveal,quiet||!answered)}${!quiet&&step&&!reveal?`<div class="box hint"><b>تلميح:</b> ${TIP[S[k]]}</div>`:''}${reveal?`<div class="box hint"><b>${p===a?'إجابة صحيحة':p<0?'هذا هو الحل':'إجابة خاطئة'}</b><br>الحل: ${e}</div>`:quiet||answered?'':`<button onclick="help()">${step?'اعرض الحل':'أريد تلميحًا'}</button>`}<div class="row"><button onclick="go(${i-1})" ${i?'':'disabled'}>السابق</button><button onclick="flag(${k})">${flags.includes(k)?'★ معلّم':'☆ علّم السؤال'}</button><button class="main" onclick="go(${i+1})" ${i+1<list.length?'':'disabled'}>التالي</button></div><div class="qmap">${list.map((q,n)=>`<button aria-label="سؤال ${ar(n+1)}" class="${n===i?'cur ':''}${flags.includes(q)?'f ':''}${picks[n]===undefined?'':quiet?'a':picks[n]===Q[q][3]?'g':'r'}" onclick="go(${n})">${ar(n+1)}</button>`).join('')}</div><button onclick="finish()">${sure?`باقي ${ar(left_)} بدون إجابة. اضغط مرة أخرى للتسليم`:end||place?'سلّم':'إنهاء وعرض النتيجة'}</button></div>`}
+function go(n){i=n;step=0;sure=false;ask();scrollTo(0,0)}
+function choose(n){const quiet=end||place;if(!quiet&&picks[i]!==undefined)return;picks[i]=n;sure=false;if(!quiet)save(list[i],n===Q[list[i]][3]);ask()}
+function help(){if(step)choose(-1);else{step=1;ask()}}
+function flag(k){flags=flags.includes(k)?flags.filter(x=>x!==k):[...flags,k];try{localStorage.setItem('qdflag',JSON.stringify(flags))}catch(e){}ask()}
+function finish(){if(!sure&&list.some((_,n)=>picks[n]===undefined)){sure=true;ask()}else report()}
+function quit(){stop();if(inside)open_('dash');else location.hash='home'}
+function placement(){stop();place=true;start(SK.map((_,n)=>of(n)[0]).filter(k=>k!==undefined))}
+function report(){const exam_=end,pl=place;stop();const res=list.map((k,n)=>({k,p:picks[n],ok:picks[n]===Q[k][3]}));if(exam_)res.forEach(r=>save(r.k,r.ok));if(pl){res.forEach(r=>save(r.k,r.ok));try{localStorage.setItem('qdplace','1')}catch(e){}}
+const weak=[...new Set(res.filter(r=>!r.ok).map(r=>SK[S[r.k]]))];
+show(`<div class="narrow"><div class="hero"><h1>${ar(res.filter(r=>r.ok).length)} من ${ar(list.length)}</h1>${weak.length?'تحتاج مراجعة: '+weak.join('، '):'كل إجاباتك صحيحة'}</div>${pl&&weak.length?`<button class="main" onclick="train(${S[res.find(r=>!r.ok).k]})">ابدأ بمهارة: ${SK[S[res.find(r=>!r.ok).k]]}</button>`:''}<h3>مراجعة الأسئلة</h3>${res.map((r,n)=>{const q=Q[r.k];return `<details class="box ${r.ok?'ok':'no'}"><summary>${r.ok?'✓':'✗'} سؤال ${ar(n+1)} · ${SK[S[r.k]]}${r.p===undefined?' · لم تجب':''}</summary><h2>${q[1]}</h2>${q[5]?circle(q[5]):''}<div class="narrow">${opts(r.k,r.p,true)}<div>الحل: ${q[4]}</div></div></details>`}).join('')}${inside?`<button class="main" onclick="mistakes()">حل أخطائي من جديد</button>`:`<a class="btn" href="#prices">اشترك لتكمل باقي الأسئلة</a>`}</div>`)}
+function progress(){stop();show(`<h3>تقدّمي حسب المهارة</h3>${skills()}<button class="main" onclick="mistakes()">راجع أخطائي (${ar(wrong().length)})</button>`)}
+function intro(){stop();show(`<div class="box narrow"><h3>اختبار محاكي</h3><div>٢٠ سؤالًا في ٢٥ دقيقة، وبعده مراجعة كاملة.</div><button class="main" onclick="exam()">ابدأ الاختبار</button></div>`)}
+function account(){stop();show(`<div class="box narrow"><h3>حسابي</h3><div>الحسابات لم تُفعَّل بعد. تقدمك محفوظ على هذا الجهاز فقط.</div><button onclick="admin()">لوحة الإدارة (تجريبية)</button><a class="btn" href="#home">خروج</a></div>`)}
+function open_(f){tab=f;({dash,train:()=>train(),exam:intro,mistakes,progress,account})[f]()}
+const card=(t,d)=>`<div class="box"><h3>${t}</h3><div>${d}</div></div>`;
+const plans=()=>`<div class="cols"><div class="box"><h3>المجانية</h3><p>١٠ أسئلة بشرح فوري، من غير تسجيل.</p><a class="btn" href="#try">جرّب الآن</a></div><div class="box"><h3>الكاملة</h3><p>كل الأسئلة، الاختبار المحاكي، دفتر الأخطاء وتقرير المهارات.</p><p><b>السعر يُعلن قريبًا</b></p><a class="btn" href="#login">اشترك</a></div></div>`;
+const soon=t=>`<div class="box narrow"><h3>${t}</h3><div>تُضاف قبل إطلاق الموقع.</div></div>`;
+const PAGES={
+home:()=>`<div class="hero split"><div><h1>اعرف إنت بتغلط فين في الكمي، وذاكره</h1><p>تدريب على القدرات بشرح فوري وتقرير لكل مهارة.</p><a class="btn" href="#try">جرّب ١٠ أسئلة مجانًا</a><a class="btn" href="#prices">الأسعار</a></div><div class="box"><small>${SK[S[0]]}</small><h2>${Q[0][1]}</h2>${opts(0,Q[0][3],true)}</div></div><h3>المميزات</h3><div class="cols">${card('شرح فوري','تلميح ثم حل لكل سؤال.')}${card('اختبار بمؤقت','٢٠ سؤالًا ومراجعة بعده.')}${card('دفتر أخطاء','أسئلتك الغلط في مكان واحد.')}</div><h3>تبدأ إزاي</h3><div class="cols">${card('١. جرّب','حل الأسئلة المجانية.')}${card('٢. اشترك','افتح كل المحتوى.')}${card('٣. تابع','راجع المهارات الأضعف.')}</div><h3>الأسعار</h3>${plans()}`,
+courses:()=>`<h3>تأسيس الكمي: الأسبوع الثاني</h3><div>${ar(Q.length)} سؤالًا مقسمة على ${ar(SK.length)} مهارات.</div><div class="list">${SK.map((n,k)=>`<div class="row"><b>${n}</b><small>${ar(of(k).length)} أسئلة</small></div>`).join('')}</div>`,
+prices:()=>`<h3>الأسعار</h3>${plans()}`,
+faq:()=>`<h3>الأسئلة الشائعة</h3>${[['هل أقدر أجرب قبل الاشتراك؟','أيوه، ١٠ أسئلة من غير تسجيل.'],['هل يعمل على الموبايل؟','أيوه، على الموبايل والكمبيوتر.'],['هل كل سؤال له حل؟','أيوه، حل مختصر يظهر بعد الإجابة.']].map(([q,a])=>`<details class="box"><summary>${q}</summary>${a}</details>`).join('')}`,
+login:()=>`<div class="box narrow"><h3>تسجيل الدخول</h3><input placeholder="البريد الإلكتروني" disabled><input type="password" placeholder="كلمة المرور" disabled><small>التسجيل والدفع لم يُفعَّلا بعد.</small><button class="main" onclick="location.hash='app'">دخول تجريبي</button></div>`,
+contact:()=>soon('تواصل معنا'),privacy:()=>soon('سياسة الخصوصية'),terms:()=>soon('الشروط'),refund:()=>soon('سياسة الاسترجاع')};
+function route(){stop();const h=location.hash.slice(1)||'home';inside=h==='app';if(inside)return open_('dash');if(h==='try')return start([0,4,13,17,44,16,33,9,24,39]);const pg=PAGES[h]?h:'home';show(PAGES[pg](),pg)}
+function plan(){const n=(log[today()]||[]).length,days=examDay?Math.ceil((new Date(examDay)-new Date(today()))/DAY):0,rest=Q.length-Object.keys(done).length;
+const goal=days>0?Math.max(1,Math.ceil((rest+(log[today()]||[]).length)/days)):10;
+return `<div class="box"><h3>خطة اليوم</h3><div>حللت ${ar(n)} من هدف ${ar(goal)}</div><div class="bar"><div style="width:${Math.min(100,n/goal*100)}%"></div></div><div>مراجعة مستحقة: ${ar(dueNow().length)}</div>${days>0?`<div>باقي على اختبارك ${ar(days)} يوم</div>`:''}<label><small>ميعاد اختبارك</small><input type="date" min="${later(1)}" value="${examDay}" onchange="examDay=this.value;put('qdexam',examDay);dash()"></label></div>`}
+const esc=t=>t.trim().replace(/[&<>"|]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','|':'/'}[c]));
+function admin(){stop();const f=(id,l)=>`<label>${l}<input id="${id}"></label>`;
+show(`<div class="narrow"><h3>لوحة الإدارة</h3><small>نسخة تجريبية: الأسئلة المضافة تُحفظ على هذا الجهاز فقط ولا تصل للطلاب، ولا توجد حماية بكلمة مرور.</small><div class="box"><label>المهارة<select id="as">${SK.map((n,k)=>`<option value="${k}">${n}</option>`).join('')}</select></label>${f('aq','السؤال')}${L.map((l,n)=>f('a'+n,'الاختيار '+l)).join('')}<label>الإجابة الصحيحة<select id="ac">${L.map((l,n)=>`<option value="${n}">${l}</option>`).join('')}</select></label>${f('ae','الشرح')}<p><button class="main" onclick="addQ()">أضف السؤال</button> <b id="am"></b></p></div><h3>أسئلتك المضافة (${ar(mine.length)})</h3>${mine.map((m,n)=>`<div class="box row"><span>${m.q[1]}</span><button onclick="delQ(${n})">حذف</button></div>`).join('')}<h3>المشتركون</h3><div class="box">لا يوجد مشتركون. يظهرون هنا بعد تفعيل الحسابات وقاعدة البيانات.</div></div>`)}
+const val=id=>document.getElementById(id).value;
+function addQ(){const t=esc(val('aq')),o=[0,1,2,3].map(n=>esc(val('a'+n))),e=esc(val('ae'));if(!t||!e||o.some(x=>!x)){document.getElementById('am').textContent='املأ كل الخانات';return}const m={s:+val('as'),q:[0,t,o.join('|'),+val('ac'),e]};mine.push(m);put('qdmine',mine);Q.push(m.q);S.push(m.s);admin()}
+function delQ(n){const at=Q.length-mine.length+n;mine.splice(n,1);put('qdmine',mine);Q.splice(at,1);S.splice(at,1);for(const o of [done,rev])Object.keys(o).filter(k=>+k>=at).forEach(k=>delete o[k]);put('qd2',done);put('qdrev',rev);log={};put('qdlog',log);admin()}
+mine.forEach(m=>{Q.push(m.q);S.push(m.s)});
+addEventListener('hashchange',route);
+route();
+</script></body></html>
