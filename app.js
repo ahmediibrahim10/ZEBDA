@@ -198,6 +198,125 @@ function renderThemeBtns() {
 }
 applyTheme(theme);
 
+// تقسيم «أقسام المذكرات» لمجموعات من ٤٠ سؤالًا بنفس ترتيبها (المعرفات لا تتغير)
+const GROUP_SKILL = 8;
+const GROUP_SIZE = 40;
+BASE_QUESTIONS.filter((q) => q.skill === GROUP_SKILL).forEach((q, i) => (q.group = Math.floor(i / GROUP_SIZE) + 1));
+let groupsOpen = false;
+const skillName = (q) => (q.group ? `مذكرات · مجموعة ${ar(q.group)}` : (SKILLS[q.skill] || SKILLS[0]).name);
+
+function groupsHtml() {
+  const qs = bySkill(GROUP_SKILL);
+  const nums = [...new Set(qs.map((q) => q.group).filter(Boolean))];
+  return `<details class="box" ${groupsOpen ? 'open' : ''} ontoggle="groupsOpen=this.open">
+    <summary><b>أقسام المذكرات</b> <small>${ar(qs.length)} سؤال في ${ar(nums.length)} مجموعة</small></summary>
+    <div class="group-grid">
+      ${nums
+        .map((g) => {
+          const items = qs.filter((q) => q.group === g);
+          const solved = items.filter((q) => q.id in done).length;
+          const ok = items.filter((q) => done[q.id] === 1).length;
+          return `<button onclick="trainGroup(${g})"><b>مجموعة ${ar(g)}</b><small>${solved ? `${ar(ok)} صح من ${ar(solved)}` : `${ar(items.length)} سؤال`}</small>
+            <span class="bar"><span style="width:${(solved / items.length) * 100}%"></span></span></button>`;
+        })
+        .join('')}
+    </div>
+  </details>`;
+}
+
+function trainGroup(g) {
+  stop();
+  const ids = bySkill(GROUP_SKILL).filter((q) => q.group === g).map((q) => q.id);
+  const first = ids.findIndex((id) => !(id in done));
+  start(first > 0 ? ids.slice(first).concat(ids.slice(0, first)) : ids);
+}
+
+// جلسة اليوم: أخطاء مستحقة + أسئلة من أضعف مهارة + أسئلة جديدة
+const shuffled = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+function weakestSkill() {
+  const stats = {};
+  allQuestions().forEach((q) => {
+    if (!(q.id in done)) return;
+    const k = q.group ? 'g' + q.group : 's' + q.skill;
+    stats[k] = stats[k] || { n: 0, bad: 0, k };
+    stats[k].n++;
+    if (done[q.id] === 0) stats[k].bad++;
+  });
+  return Object.values(stats).filter((x) => x.bad).sort((a, b) => b.bad / b.n - a.bad / a.n)[0];
+}
+function sessionPlan() {
+  const due = shuffled(dueNow()).slice(0, 5);
+  const fresh = allQuestions().filter((q) => !(q.id in done) && !due.includes(q.id));
+  const w = weakestSkill();
+  const weak = w ? shuffled(fresh.filter((q) => (q.group ? 'g' + q.group : 's' + q.skill) === w.k)).slice(0, 5).map((q) => q.id) : [];
+  const rest = shuffled(fresh.map((q) => q.id).filter((id) => !weak.includes(id))).slice(0, 15 - due.length - weak.length);
+  return { due, weak, rest };
+}
+function dailySession() {
+  stop();
+  const p = sessionPlan();
+  start([...p.due, ...p.weak, ...p.rest]);
+}
+
+// البلاغ يُحفظ على الجهاز ويُنسخ ليرسله الطالب
+function report_(id) {
+  const reports = load('qdreports', {});
+  reports[id] = today();
+  put('qdreports', reports);
+  const q = getQ(id);
+  const text = `بلاغ عن غلط في سؤال بمنصة الزبده\nرقم السؤال: ${id}${q.diagram && q.diagram.src ? `\nالصورة: ${q.diagram.src}` : ''}\nالمشكلة: `;
+  if (navigator.share) navigator.share({ text }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('تم نسخ البلاغ. أرسله لمشرف الموقع.'), () => toast(`اكتب للمشرف رقم السؤال: ${id}`));
+  else toast(`اكتب للمشرف رقم السؤال: ${id}`);
+}
+
+// قالب الزبدة: يمتلئ مع الهدف اليومي
+function butterBar(n, goal) {
+  const pct = Math.min(100, Math.round((n / goal) * 100));
+  return `<div class="butter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="هدف اليوم">
+    <div class="butter-fill" style="width:${pct}%"></div>
+    <span>${pct >= 100 ? 'الزبدة اكتملت' : `${ar(n)} من ${ar(goal)}`}</span>
+  </div>`;
+}
+
+// الشخصيتان تتفاعلان مع الإجابة
+function mascotReaction(ok) {
+  let svg = heroCharactersSvg();
+  if (!ok) svg = svg.split('M66 122Q80 146 94 122Z').join('M66 136Q80 122 94 136Z').split('<path d="M73 133Q80 129 87 133Q80 140 73 133Z" fill="#F07A72"/>').join('');
+  return `<div class="react ${ok ? 'happy' : 'sad'}"><p class="bubble">${pickOne(ok ? CHEERS : COMFORT)}</p>${svg}</div>`;
+}
+
+// رحلة الزبدة: مستوى الطالب حسب عدد إجاباته الصحيحة
+const LEVELS = [[0, 'حليب'], [25, 'قشطة'], [100, 'زبدة'], [300, 'سمنة بلدي'], [700, 'ملك الزبدة']];
+function journeyHtml() {
+  const ok = Object.values(done).filter((v) => v === 1).length;
+  const at = LEVELS.reduce((a, l, i) => (ok >= l[0] ? i : a), 0);
+  const next = LEVELS[at + 1];
+  return `<section class="box journey">
+    <div class="row"><h3>رحلة الزبدة</h3><small>${next ? `باقي ${ar(next[0] - ok)} إجابة صح لمستوى «${next[1]}»` : 'وصلت لأعلى مستوى'}</small></div>
+    <ol>${LEVELS.map(([, name], i) => `<li class="${i < at ? 'past' : i === at ? 'here' : ''}"><i></i><span>${name}</span></li>`).join('')}</ol>
+  </section>`;
+}
+
+const CHEERS = ['زبدة الزبدة!', 'الله ينوّر!', 'كده الكلام!', 'وحش الكمي!'];
+const COMFORT = ['ولا يهمك، ركّز في الحل', 'الغلطة دي هتفتكرها', 'قربت، جرّب اللي بعده'];
+const pickOne = (a) => a[(Math.random() * a.length) | 0];
+
+// رشّة مكعبات زبدة مع الإجابة الصحيحة
+function butterBurst() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div');
+  box.className = 'burst';
+  box.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 26; i++) {
+    const p = document.createElement('i');
+    p.style.cssText = `--x:${Math.round(Math.random() * 320 - 160)}px;--y:${Math.round(-60 - Math.random() * 260)}px;--r:${Math.round(Math.random() * 720 - 360)}deg;background:${pickOne(['#FFD54A', '#F4B41A', '#FFF0A8', '#4FB3A5', '#C4262E'])}`;
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1100);
+}
+
 // دمج الأسئلة الأساسية والمضافة
 function allQuestions() {
   return [...BASE_QUESTIONS, ...mine];
@@ -252,6 +371,8 @@ function saveAnswer(id, ok) {
 
 function getMistakeCategory(q) {
   if (!q) return 'الحساب والمسائل المتنوعة';
+  if (q.group) return skillName(q);
+  if (q.skill === 9) return 'التسريبات';
   if (
     (q.diagram && (q.diagram.type === 'triangle' || q.diagram.type === 'rect')) ||
     /مثلث|مربع|مستطيل|مساحة|محيط|زاوية|دائرة|مكعب/.test(q.q)
@@ -377,7 +498,12 @@ function stop() {
 
 // رسم الأشكال الهندسية والأنماط
 function renderDiagram(d) {
+  const pic = arguments[0];
+  if (pic && pic.type === 'img') {
+    return `<img src="${pic.src}" alt="صورة السؤال" style="display:block;width:100%;max-width:700px;margin:12px auto;border-radius:10px;background:#fff">`;
+  }
   if (!d) return '';
+  if (d.type === 'svg') return d.svg;
   if (d.type === 'circle') {
     const a = d.data.split(' ');
     const first = 7;
@@ -415,7 +541,7 @@ function renderDiagram(d) {
 
 function skillsHtml() {
   return `<div class="list">
-    ${SKILLS.map((sk) => {
+    ${SKILLS.filter((sk) => sk.id !== GROUP_SKILL).map((sk) => {
       const q = bySkill(sk.id);
       const d = q.filter((x) => x.id in done);
       const g = d.filter((x) => done[x.id] === 1).length;
@@ -466,6 +592,7 @@ function dash() {
   const rest = Math.max(0, allQuestions().length - Object.keys(done).length);
   const goal = days > 0 ? Math.max(1, Math.ceil((rest + n) / days)) : 10;
   const leaksCount = getDailyLeaks().length;
+  const plan = sessionPlan();
 
   // حساب أضعف مجال للتركيز
   const wrongs = wrongIds();
@@ -484,40 +611,23 @@ function dash() {
   show(`
     ${hasSavedExam ? `<div class="box hint row"><div><b>لديك اختبار غير مكتمل</b><br><small>يمكنك المتابعة من حيث توقفت.</small></div><button class="main" onclick="resumeExam()">استكمال الاختبار</button></div>` : ''}
 
-    <div class="box">
+    <section class="today">
       <div class="row">
-        <div>
-          <h3>مرحبًا${user && user.name ? '، ' + user.name : ''}</h3>
-          <small>حللت اليوم ${ar(n)} من هدف ${ar(goal)} أسئلة</small>
-        </div>
+        <h3>مرحبًا${user && user.name ? '، ' + user.name : ''}</h3>
         ${days > 0 ? `<span class="badge medium">باقي على اختبارك ${ar(days)} يوم</span>` : ''}
       </div>
-      <div class="bar" style="margin-top:10px"><div style="width:${Math.min(100, (n / goal) * 100)}%"></div></div>
+      ${butterBar(n, goal)}
+      <p>جلسة اليوم: ${[plan.due.length && `${ar(plan.due.length)} من أخطائك`, plan.weak.length && `${ar(plan.weak.length)} من أضعف جزء`, plan.rest.length && `${ar(plan.rest.length)} جديدة`].filter(Boolean).join('، ') || 'خلصت كل الأسئلة'}</p>
+      <button class="main big" onclick="dailySession()">ابدأ جلسة اليوم</button>
+    </section>
+
+    <div class="quick">
+      <button onclick="resume()"><b>${Object.keys(done).length ? 'كمّل تدريبك' : 'ابدأ التدريب'}</b><small>من آخر نقطة</small></button>
+      <button onclick="startExam('challenge')"><b>تحدي ٥ دقائق</b><small>${challengeDone ? 'اتحل النهارده' : '٥ أسئلة'}</small></button>
+      <button onclick="start(getDailyLeaks())"><b>تسريبات اليوم</b><small>${ar(leaksCount)} أسئلة</small></button>
     </div>
 
-    <div class="cols">
-      <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
-        <div>
-          <h3>ابدأ المذاكرة</h3>
-          <p style="margin:6px 0 0;color:var(--mute)">واصل تدريبك من آخر نقطة أو خذ تحدي ٥ دقائق.</p>
-        </div>
-        <div class="row">
-          <button class="main" style="flex:1" onclick="resume()">${Object.keys(done).length ? 'كمّل تدريبك' : 'ابدأ التدريب'}</button>
-          <button onclick="startExam('challenge')">${challengeDone ? 'تحدي اليوم ✓' : 'تحدي ٥ د'}</button>
-        </div>
-      </div>
-
-      <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
-        <div>
-          <div class="row">
-            <h3>تسريبات اليوم</h3>
-            <span class="badge easy">${ar(leaksCount)} أسئلة</span>
-          </div>
-          <p style="margin:6px 0 0;color:var(--mute)">أحدث الأسئلة والتجميعات المختارة لتدريب اليوم.</p>
-        </div>
-        <button onclick="start(getDailyLeaks())">ابدأ حل تسريبات اليوم</button>
-      </div>
-    </div>
+    ${journeyHtml()}
 
     ${
       !placed
@@ -554,6 +664,7 @@ function study(sub) {
         </div>
       </div>
       ${skillsHtml()}
+      ${groupsHtml()}
     `;
   } else if (studyTab === 'leaks') {
     const ids = getDailyLeaks();
@@ -924,6 +1035,7 @@ function ask() {
   const q = getQ(id);
   if (!q) return quit();
   const sk = SKILLS[q.skill] || SKILLS[0];
+  const skLabel = skillName(q);
   const p = picks[idx];
   const answered = p !== undefined;
   const quiet = Boolean(end || place || examCfg);
@@ -938,7 +1050,7 @@ function ask() {
     <div class="q-topbar">
       <button onclick="requestQuit()">خروج</button>
       <div class="q-meta">
-        <small>${examCfg && examCfg.totalSections > 1 ? `القسم ${ar(examCfg.section)}/${ar(examCfg.totalSections)} · ` : ''}${sk.name}</small>
+        <small>${examCfg && examCfg.totalSections > 1 ? `القسم ${ar(examCfg.section)}/${ar(examCfg.totalSections)} · ` : ''}${skLabel}</small>
         <span class="badge ${q.diff}">${DIFF_LABEL[q.diff] || 'متوسط'}</span>
         ${examCfg ? `<small id="qt" class="badge">${ar(qEl)} ث</small>` : ''}
       </div>
@@ -946,26 +1058,20 @@ function ask() {
     </div>
     ${examCfg ? `<div id="qnudge" class="q-nudge" style="display:${qEl >= 75 ? 'flex' : 'none'}"><span>تجاوزت ٧٥ ثانية في هذا السؤال — يُفضّل تمييزه والانتقال للتالي</span><button style="min-height:30px;padding:2px 10px;font-size:12px" onclick="flag('${q.id}')">تمييز</button></div>` : ''}
     ${confirmQuit ? `<div class="box hint row fade-in"><span>هل تريد الخروج من الاختبار؟</span><div class="row"><button class="main" onclick="quit()">نعم، اخرج</button><button onclick="confirmQuit=false;ask()">إلغاء</button></div></div>` : ''}
-    <div class="box">
-      <div class="row" style="margin-bottom:6px">
-        <small>نص السؤال</small>
-        <div class="font-ctrl">
-          <button title="تصغير الخط" onclick="setFontScale(-0.1)">أ-</button>
-          <button title="حجم افتراضي" onclick="setFontScale(0)">عادي</button>
-          <button title="تكبير الخط" onclick="setFontScale(0.1)">أ+</button>
-        </div>
-      </div>
-      ${formatQuestionHtml(q.q)}
+    <div class="box q-card">
+      ${q.diagram && q.diagram.type === 'img' ? '' : formatQuestionHtml(q.q)}
+      ${renderDiagram(q.diagram)}
     </div>
-    ${renderDiagram(q.diagram)}
-    ${renderOpts(q, p, reveal, quiet || !answered, elims[idx])}
+    <div class="opts ${q.opts.every((o) => o.length <= 14) ? 'two' : ''}">${renderOpts(q, p, reveal, quiet || !answered, elims[idx])}</div>
     <div class="q-tools">
       ${quiet || answered ? '' : `<button onclick="help()">${step ? 'اعرض الحل' : 'أريد تلميحًا'}</button>`}
       ${quiet && answered ? `<button onclick="clearPick()">إلغاء الاختيار</button>` : ''}
       <button class="${scratchOpen ? 'on' : ''}" onclick="toggleScratch()">${scratchOpen ? 'إخفاء المسودة' : 'مسودة حل'}</button>
       <button class="${flags.includes(q.id) ? 'on' : ''}" onclick="flag('${q.id}')">${flags.includes(q.id) ? 'تم تمييز السؤال' : 'تمييز السؤال'}</button>
+      <button onclick="report_('${q.id}')">بلّغ عن غلط</button>
     </div>
     ${!quiet && step && !reveal ? `<div class="box hint fade-in"><b>تلميح:</b> ${sk.tip}</div>` : ''}
+    ${reveal ? mascotReaction(p === q.ans) : ''}
     ${reveal ? `<div class="box hint fade-in"><b>${p === q.ans ? 'إجابة صحيحة' : p < 0 ? 'هذا هو الحل' : 'إجابة خاطئة'}</b><br>الحل: ${formatMath(q.exp)}</div>` : ''}
     ${scratchOpen ? `<div class="scratch-wrap fade-in">
       <div class="scratch-tools">
@@ -1152,6 +1258,7 @@ function choose(n) {
       put('qdtime', times);
     }
     saveAnswer(q.id, n === q.ans);
+    if (n === q.ans) butterBurst();
   } else if (examCfg) {
     saveExamState(false);
   }
@@ -1311,7 +1418,7 @@ function report() {
   const timedRes = res.filter((r) => r.sec > 0);
   const avgSec = timedRes.length ? Math.round(timedRes.reduce((a, b) => a + b.sec, 0) / timedRes.length) : 0;
 
-  const weakSkills = [...new Set(res.filter((r) => !r.ok).map((r) => SKILLS[r.q.skill].name))];
+  const weakSkills = [...new Set(res.filter((r) => !r.ok).map((r) => skillName(r.q)))];
   const firstWrong = res.find((r) => !r.ok);
   const resIds = res.map((r) => r.q.id);
   const retryIds = res.filter((r) => !r.ok || r.sec > 60).map((r) => r.q.id);
@@ -1341,6 +1448,7 @@ function report() {
 
   show(`<div class="narrow">
     <div class="hero">
+      <div class="stars" role="img" aria-label="تقييم النتيجة">${[0.01, 0.6, 0.85].map((t) => `<span class="${res.length && totalOk / res.length >= t ? 'on' : ''}">★</span>`).join('')}</div>
       <h1>${ar(totalOk)} من ${ar(res.length)}</h1>
       ${weakSkills.length ? 'تحتاج مراجعة: ' + weakSkills.join('، ') : 'كل إجاباتك صحيحة!'}
     </div>
@@ -1388,7 +1496,7 @@ function report() {
       .map(
         (r, n) => `<details class="box ${r.ok ? 'ok' : 'no'}">
         <summary>
-          ${r.ok ? '✓' : '✗'} سؤال ${ar(n + 1)} · ${SKILLS[r.q.skill].name}
+          ${r.ok ? '✓' : '✗'} سؤال ${ar(n + 1)} · ${skillName(r.q)}
           ${r.sec ? ` · ${ar(r.sec)} ث` : ''}
           ${r.ok && r.sec > 60 ? '<span class="badge slow">صحيح · بطيء</span>' : ''}
           ${r.p === undefined ? ' · لم تجب' : ''}
@@ -1593,7 +1701,7 @@ function getDailyLeaks() {
   const dStr = today();
   let seed = 0;
   for (let k = 0; k < dStr.length; k++) seed = (seed * 31 + dStr.charCodeAt(k)) >>> 0;
-  const baseIds = BASE_QUESTIONS.map((q) => q.id);
+  const baseIds = BASE_QUESTIONS.filter((q) => q.skill === 9).map((q) => q.id);
   const daily = [];
   for (let k = 0; k < Math.min(8, baseIds.length); k++) {
     daily.push(baseIds[(seed + k * 11) % baseIds.length]);
