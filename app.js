@@ -86,6 +86,7 @@ let scratchOpen = false;
 let qStart = 0;
 let qTimes = [];
 let examCfg = null;
+let friendChallenge = null;
 let trainFilter = 'all';
 let reviewFilter = 'all';
 let builderCfg = { skills: SKILLS.map((s) => s.id), count: 15, pace: 60, diff: 'all' };
@@ -115,15 +116,52 @@ function setFontScale(delta) {
 }
 document.documentElement.style.setProperty('--q-scale', String(qScale));
 
+function formatMath(text) {
+  if (!text) return '';
+  let out = String(text);
+  const frac = (a, b) => `<span class="frac"><span class="num">${a}</span><span class="den">${b}</span></span>`;
+  // كسور بأقواس في البسط والمقام مثل (س+٣)/(ص+٣)
+  out = out.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, (_, a, b) => frac(a, b));
+  // كسور بأقواس في البسط فقط مثل (ص − ١)/٣ أو (س² + ١)/س
+  out = out.replace(/\(([^()]+)\)\s*\/\s*([^\s،.؟؛()]+)/g, (_, a, b) => frac(a, b));
+  // كسور بأقواس في المقام فقط
+  out = out.replace(/([^\s،.؟؛()]+)\s*\/\s*\(([^()]+)\)/g, (_, a, b) => frac(a, b));
+  // كسور بسيطة مثل ١/٢ أو −س/٣ أو ع/٢
+  out = out.replace(/([−\-]?[٠-٩0-9أ-ي²³]+)\s*\/\s*([٠-٩0-9أ-ي²³]+)/g, (_, a, b) => frac(a, b));
+  // الجذور التربيعية مثل √(١٦) أو √١٦
+  out = out.replace(/√\(([^()]+)\)/g, '<span class="sqrt"><span>√</span><span class="rad-body">$1</span></span>');
+  out = out.replace(/√([٠-٩0-9أ-ي²³]+)/g, '<span class="sqrt"><span>√</span><span class="rad-body">$1</span></span>');
+  return out;
+}
+
 function formatQuestionHtml(text) {
   const m = text.match(/([\s\S]*?)قارن بين:?\s*\nالقيمة الأولى:\s*(.+)\nالقيمة الثانية:\s*(.+)/);
-  if (!m) return `<div class="q-text">${text}</div>`;
+  if (!m) return `<div class="q-text">${formatMath(text)}</div>`;
   const intro = m[1].trim();
-  return `${intro ? `<div class="q-text">${intro}</div>` : ''}
+  return `${intro ? `<div class="q-text">${formatMath(intro)}</div>` : ''}
     <div class="cmp-grid">
-      <div class="cmp-card"><small>القيمة الأولى</small><b>${m[2].trim()}</b></div>
-      <div class="cmp-card"><small>القيمة الثانية</small><b>${m[3].trim()}</b></div>
+      <div class="cmp-card"><small>القيمة الأولى</small><b>${formatMath(m[2].trim())}</b></div>
+      <div class="cmp-card"><small>القيمة الثانية</small><b>${formatMath(m[3].trim())}</b></div>
     </div>`;
+}
+
+const ICONS = {
+  dash: '<path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  study: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  exam: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/>',
+  0: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  1: '<circle cx="9" cy="7" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.2 0 4 1.3 4 3.5"/>',
+  2: '<polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5"/>',
+  3: '<path d="M12 3v18"/><path d="M5 7h14"/><path d="M3 13l3-6 3 6H3z"/><path d="M15 13l3-6 3 6h-6z"/>',
+  4: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  5: '<path d="M4 7h16"/><path d="M7 17L17 7"/><path d="M7 7l10 10"/>',
+  6: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M8 10h2"/><path d="M14 10h2"/><path d="M8 14h2"/><path d="M14 14h2"/><path d="M8 18h8"/>',
+  7: '<path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3L8 21"/><path d="M16 3l-2 18"/>'
+};
+function svgIcon(name) {
+  const p = ICONS[name] || ICONS.study;
+  return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 }
 
 // إدارة الوضع الليلي
@@ -255,30 +293,40 @@ const PUB = [
   ['faq', 'الأسئلة الشائعة']
 ];
 const APP_NAV = [
-  ['dash', 'لوحتي'],
-  ['train', 'التدريب'],
-  ['leaks', 'تسريبات اليوم'],
+  ['dash', 'الرئيسية'],
+  ['study', 'التدرّب'],
   ['exam', 'الاختبارات'],
-  ['mistakes', 'أخطائي'],
-  ['progress', 'تقدّمي'],
-  ['account', 'حسابي']
+  ['profile', 'ملفي']
 ];
+let studyTab = 'skills';
+let simChoice = 'short';
 
 function show(html, pg) {
   if (inside) {
+    const title = (APP_NAV.find(([f]) => f === tab) || [, 'الرئيسية'])[1];
+    const streak = getStreak();
     $.innerHTML = `
       <div class="shell">
         <nav class="side">
-          <a class="logo" href="#home"><h3>الزبده</h3></a>
-          ${APP_NAV.map(([f, n]) => `<button class="${f === tab ? 'on' : ''}" onclick="open_('${f}')">${n}</button>`).join('')}
-          <button class="theme-btn" onclick="toggleTheme()">${themeLabel()}</button>
-        </nav>
-        <div class="view">
-          <div class="mobile-top">
-            <a class="logo" href="#home">الزبده</a>
-            <button class="theme-btn" onclick="toggleTheme()">${themeLabel()}</button>
+          <div class="brand">
+            <a href="#home"><h3>الزبده</h3></a>
+            <small>تدريب القدرات الكمي</small>
           </div>
-          ${html}
+          ${APP_NAV.map(([f, n]) => `<button class="${f === tab ? 'on' : ''}" onclick="open_('${f}')">${svgIcon(f)}<span>${n}</span></button>`).join('')}
+          <div class="side-foot">
+            <button class="theme-btn" onclick="toggleTheme()">${themeLabel()}</button>
+            <button onclick="location.hash='home'">الخروج للرئيسية</button>
+          </div>
+        </nav>
+        <div class="app-main">
+          <div class="app-topbar">
+            <h2>${svgIcon(tab)}<span>${title}</span></h2>
+            <div class="row">
+              ${streak > 0 ? `<span class="badge easy">سلسلة ${ar(streak)} يوم</span>` : ''}
+              <button class="theme-btn" onclick="toggleTheme()">${themeLabel()}</button>
+            </div>
+          </div>
+          <div class="view fade-in">${html}</div>
         </div>
       </div>`;
   } else {
@@ -369,7 +417,7 @@ function skillsHtml() {
       const g = d.filter((x) => done[x.id] === 1).length;
       return `<button onclick="train(${sk.id})">
         <span class="row">
-          <b>${sk.name}</b>
+          <b>${svgIcon(sk.id)}<span>${sk.name}</span></b>
           <small>${d.length ? `${ar(g)} صح من ${ar(d.length)} محلول` : `${ar(q.length)} أسئلة`}</small>
         </span>
         <div class="bar"><div style="width:${q.length ? (g / q.length) * 100 : 0}%"></div></div>
@@ -408,35 +456,200 @@ function dash() {
   const placed = !!localStorage.getItem('qdplace');
   const savedExam = load('qdexam_run', null);
   const hasSavedExam = savedExam && (savedExam.end > Date.now() || savedExam.end === 0 || savedExam.inBreak);
-  const validFlags = flags.filter((id) => getQ(id));
   const challengeDone = localStorage.getItem('qdchallenge_day') === today();
+  const n = (log[today()] || []).length;
+  const days = examDay ? Math.ceil((new Date(examDay) - new Date(today())) / DAY) : 0;
+  const rest = Math.max(0, allQuestions().length - Object.keys(done).length);
+  const goal = days > 0 ? Math.max(1, Math.ceil((rest + n) / days)) : 10;
+  const leaksCount = getDailyLeaks().length;
+
+  // حساب أضعف مجال للتركيز
+  const wrongs = wrongIds();
+  const catStats = {};
+  const catIds = {};
+  wrongs.forEach((id) => {
+    const q = getQ(id);
+    if (!q) return;
+    const cat = getMistakeCategory(q);
+    catStats[cat] = (catStats[cat] || 0) + 1;
+    catIds[cat] = catIds[cat] || [];
+    catIds[cat].push(id);
+  });
+  const topCat = Object.entries(catStats).sort((a, b) => b[1] - a[1])[0];
+
   show(`
     ${hasSavedExam ? `<div class="box hint row"><div><b>لديك اختبار غير مكتمل</b><br><small>يمكنك المتابعة من حيث توقفت.</small></div><button class="main" onclick="resumeExam()">استكمال الاختبار</button></div>` : ''}
-    <div class="dash-actions">
-      <button class="main" onclick="resume()">${Object.keys(done).length ? 'كمّل من مكانك' : 'ابدأ التدريب'}</button>
-      <button onclick="startExam('challenge')">${challengeDone ? 'تحدي اليوم (مكتمل)' : 'تحدي ٥ دقائق'}</button>
-      ${validFlags.length ? `<button onclick="start(flags.filter(id=>getQ(id)))">الأسئلة المميزة (${ar(validFlags.length)})</button>` : ''}
-      ${validFlags.length ? `<button onclick="printWorksheet('الأسئلة المميزة', flags.filter(id=>getQ(id)), 'dash')">طباعة المميزة (PDF)</button>` : ''}
+
+    <div class="box">
+      <div class="row">
+        <div>
+          <h3>مرحبًا${user && user.name ? '، ' + user.name : ''}</h3>
+          <small>حللت اليوم ${ar(n)} من هدف ${ar(goal)} أسئلة</small>
+        </div>
+        ${days > 0 ? `<span class="badge medium">باقي على اختبارك ${ar(days)} يوم</span>` : ''}
+      </div>
+      <div class="bar" style="margin-top:10px"><div style="width:${Math.min(100, (n / goal) * 100)}%"></div></div>
     </div>
+
     <div class="cols">
-      ${planHtml()}
-      ${placed ? '' : `<div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px"><div><h3>حدد مستواك</h3><p style="margin:6px 0 0">سؤال من كل مهارة، ونقترح عليك من أين تبدأ.</p></div><button onclick="placement()">ابدأ اختبار تحديد المستوى</button></div>`}
-    </div>
-    <div class="row">
-      <h3>المهارات</h3>
-      <div class="filters">
-        ${[
-          ['all', 'الكل'],
-          ['unsolved', 'غير المحلول'],
-          ['easy', 'سهل'],
-          ['medium', 'متوسط'],
-          ['hard', 'صعب']
-        ]
-          .map(([k, label]) => `<button class="chip ${trainFilter === k ? 'on' : ''}" onclick="trainFilter='${k}';dash()">${label}</button>`)
-          .join('')}
+      <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+        <div>
+          <h3>ابدأ المذاكرة</h3>
+          <p style="margin:6px 0 0;color:var(--mute)">واصل تدريبك من آخر نقطة أو خذ تحدي ٥ دقائق.</p>
+        </div>
+        <div class="row">
+          <button class="main" style="flex:1" onclick="resume()">${Object.keys(done).length ? 'كمّل تدريبك' : 'ابدأ التدريب'}</button>
+          <button onclick="startExam('challenge')">${challengeDone ? 'تحدي اليوم ✓' : 'تحدي ٥ د'}</button>
+        </div>
+      </div>
+
+      <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+        <div>
+          <div class="row">
+            <h3>تسريبات اليوم</h3>
+            <span class="badge easy">${ar(leaksCount)} أسئلة</span>
+          </div>
+          <p style="margin:6px 0 0;color:var(--mute)">أحدث الأسئلة والتجميعات المختارة لتدريب اليوم.</p>
+        </div>
+        <button onclick="start(getDailyLeaks())">ابدأ حل تسريبات اليوم</button>
       </div>
     </div>
-    ${skillsHtml()}
+
+    ${
+      !placed
+        ? `<div class="box row"><div><b>حدد مستواك في دقيقتين</b><br><small>سؤال من كل مهارة لنقترح عليك نقطة البداية الأنسب.</small></div><button onclick="placement()">ابدأ تحديد المستوى</button></div>`
+        : topCat
+        ? `<div class="box hint row"><div><b>ركّز هنا: ${topCat[0]}</b><br><small>هذا أكثر مجال فيه أخطاء مسجلة لديك (${ar(topCat[1])} أسئلة).</small></div><button class="main" onclick="start(${JSON.stringify(catIds[topCat[0]]).replace(/"/g, "'")})">تدرّب عليها الآن</button></div>`
+        : `<div class="box row"><div><b>استمر في التقدم</b><br><small>تصفح المهارات الثمانية واختر ما يناسبك.</small></div><button onclick="open_('study')">تصفح المهارات</button></div>`
+    }
+  `);
+}
+
+function study(sub) {
+  stop();
+  if (sub) studyTab = sub;
+  const wrongs = wrongIds();
+  const due = dueNow();
+  const validFlags = flags.filter((id) => getQ(id));
+
+  let bodyHtml = '';
+  if (studyTab === 'skills') {
+    bodyHtml = `
+      <div class="row">
+        <h3>المهارات (${ar(SKILLS.length)})</h3>
+        <div class="filters">
+          ${[
+            ['all', 'الكل'],
+            ['unsolved', 'غير المحلول'],
+            ['easy', 'سهل'],
+            ['medium', 'متوسط'],
+            ['hard', 'صعب']
+          ]
+            .map(([k, label]) => `<button class="chip ${trainFilter === k ? 'on' : ''}" onclick="trainFilter='${k}';study('skills')">${label}</button>`)
+            .join('')}
+        </div>
+      </div>
+      ${skillsHtml()}
+    `;
+  } else if (studyTab === 'leaks') {
+    const ids = getDailyLeaks();
+    const qs = ids.map((id) => getQ(id)).filter(Boolean);
+    bodyHtml = `
+      <div class="box">
+        <div class="row">
+          <h3>تسريبات اليوم</h3>
+          <span class="badge easy">تحديث ${today()}</span>
+        </div>
+        <p style="margin:8px 0;color:var(--mute)">أحدث الأسئلة اليومية المختارة للتدريب السريع (${ar(qs.length)} أسئلة).</p>
+        <div class="dash-actions">
+          <button class="main" onclick="start(getDailyLeaks())">ابدأ حل تسريبات اليوم</button>
+        </div>
+      </div>
+      <div class="list">
+        ${qs
+          .map(
+            (q, n) => `<button onclick="start(['${q.id}'])">
+            <span class="row">
+              <b>س${ar(n + 1)}: ${q.q.split('\n')[0]}</b>
+              <small>${getMistakeCategory(q)}</small>
+            </span>
+          </button>`
+          )
+          .join('')}
+      </div>
+    `;
+  } else {
+    const catStats = {};
+    const catIds = {};
+    wrongs.forEach((id) => {
+      const q = getQ(id);
+      if (!q) return;
+      const cat = getMistakeCategory(q);
+      catStats[cat] = (catStats[cat] || 0) + 1;
+      catIds[cat] = catIds[cat] || [];
+      catIds[cat].push(id);
+    });
+    const sortedCats = Object.entries(catStats).sort((a, b) => b[1] - a[1]);
+    const totalWrong = wrongs.length || 1;
+    const topCat = sortedCats[0];
+
+    bodyHtml = `
+      <div class="box">
+        <div class="row">
+          <h3>أخطائي (${ar(wrongs.length)})</h3>
+          <small>مستحق اليوم: ${ar(due.length)}</small>
+        </div>
+        <small>أي سؤال تجيب عنه خطأ يُسجّل هنا تلقائيًا للمراجعة المتباعدة (١، ٣، ٧ أيام).</small>
+        <div class="dash-actions" style="margin-top:12px">
+          ${due.length ? `<button class="main" onclick="start(dueNow())">راجع المستحق اليوم (${ar(due.length)})</button>` : ''}
+          ${wrongs.length ? `<button class="${due.length ? '' : 'main'}" onclick="start(wrongIds())">راجع كل الأخطاء (${ar(wrongs.length)})</button>` : ''}
+          ${wrongs.length ? `<button onclick="startRandomMistakes(5)">حل ٥ عشوائية</button>` : ''}
+        </div>
+        ${wrongs.length ? '' : '<div style="margin-top:8px"><small>لا توجد أخطاء مسجلة حاليًا.</small></div>'}
+      </div>
+
+      ${
+        sortedCats.length
+          ? `<div class="box">
+          <h3>إحصائية الأخطاء حسب التصنيف</h3>
+          ${topCat ? `<div class="box hint" style="margin:10px 0;padding:12px">تحتاج التركيز أكثر على: <b>${topCat[0]}</b> (${ar(topCat[1])} أخطاء — ${ar(Math.round((topCat[1] / totalWrong) * 100))}٪)</div>` : ''}
+          <div class="list">
+            ${sortedCats
+              .map(
+                ([cat, count]) => `<button onclick="start(${JSON.stringify(catIds[cat]).replace(/"/g, "'")})">
+                <span class="row">
+                  <b>${cat}</b>
+                  <small>${ar(count)} أخطاء (${ar(Math.round((count / totalWrong) * 100))}٪) · اضغط للتدريب</small>
+                </span>
+                <div class="bar"><div style="width:${Math.round((count / totalWrong) * 100)}%"></div></div>
+              </button>`
+              )
+              .join('')}
+          </div>
+        </div>`
+          : ''
+      }
+
+      ${
+        validFlags.length
+          ? `<div class="box">
+          <div class="row">
+            <h3>الأسئلة المميزة (${ar(validFlags.length)})</h3>
+            <button onclick="start(flags.filter(id=>getQ(id)))">حل المميزة</button>
+          </div>
+        </div>`
+          : ''
+      }
+    `;
+  }
+
+  show(`
+    <div class="seg-tabs">
+      <button class="${studyTab === 'skills' ? 'on' : ''}" onclick="study('skills')">المهارات</button>
+      <button class="${studyTab === 'leaks' ? 'on' : ''}" onclick="study('leaks')">تسريبات اليوم</button>
+      <button class="${studyTab === 'mistakes' ? 'on' : ''}" onclick="study('mistakes')">أخطائي والمميزة</button>
+    </div>
+    ${bodyHtml}
   `);
 }
 
@@ -480,64 +693,6 @@ function train(skillId) {
   const ids = pool.map((q) => q.id);
   const firstUnsolved = ids.findIndex((id) => !(id in done));
   start(firstUnsolved > 0 ? ids.slice(firstUnsolved).concat(ids.slice(0, firstUnsolved)) : ids);
-}
-
-function mistakes() {
-  stop();
-  const due = dueNow();
-  const allRev = Object.keys(rev).filter((id) => getQ(id)).length;
-  const wrongs = wrongIds();
-
-  // إحصائية الأخطاء حسب التصنيف (هندسة، جبر وأسس ومعادلات، مقارنات، أنماط، مسائل متنوعة...)
-  const catStats = {};
-  const catIds = {};
-  wrongs.forEach((id) => {
-    const q = getQ(id);
-    if (!q) return;
-    const cat = getMistakeCategory(q);
-    catStats[cat] = (catStats[cat] || 0) + 1;
-    catIds[cat] = catIds[cat] || [];
-    catIds[cat].push(id);
-  });
-  const sortedCats = Object.entries(catStats).sort((a, b) => b[1] - a[1]);
-  const totalWrong = wrongs.length || 1;
-  const topCat = sortedCats[0];
-
-  show(`<div class="narrow">
-    <div class="box">
-      <div class="row">
-        <h3>أخطائي</h3>
-        <button class="chip ${autoMistakes ? 'on' : ''}" onclick="toggleAutoMistakes();mistakes()">${autoMistakes ? 'التحدي التلقائي عند الدخول: مفعّل' : 'تحدي ٥ أخطاء عند الدخول: متوقف'}</button>
-      </div>
-      <div style="margin-top:8px">إجمالي الأخطاء المسجلة تلقائيًا: <b>${ar(wrongs.length)}</b> · مستحق اليوم: <b>${ar(due.length)}</b> · جدول المراجعة: ${ar(allRev)}</div>
-      <small>أي سؤال تجيب عنه خطأ في التدريب أو الاختبارات يُسجّل هنا تلقائيًا للمراجعة المتباعدة (١، ٣، ٧ أيام).</small>
-      <div class="dash-actions" style="margin-top:12px">
-        ${due.length ? `<button class="main" onclick="start(dueNow())">راجع المستحق اليوم (${ar(due.length)})</button>` : ''}
-        ${wrongs.length ? `<button class="${due.length ? '' : 'main'}" onclick="start(wrongIds())">راجع كل الأخطاء (${ar(wrongs.length)})</button>` : ''}
-        ${wrongs.length ? `<button onclick="startRandomMistakes(5)">حل ٥ أسئلة عشوائية من أخطائي</button>` : ''}
-        ${wrongs.length ? `<button onclick="printWorksheet('دفتر الأخطاء', wrongIds(), 'mistakes')">طباعة الأخطاء (PDF)</button>` : ''}
-      </div>
-      ${wrongs.length ? '' : '<div style="margin-top:8px"><small>لا توجد أخطاء مسجلة حاليًا.</small></div>'}
-    </div>
-
-    ${sortedCats.length ? `<div class="box">
-      <h3>إحصائية الأخطاء (أين تحتاج التركيز؟)</h3>
-      ${topCat ? `<div class="box hint" style="margin:10px 0;padding:12px">أكثر مجال فيه أخطاء حاليًا: <b>${topCat[0]}</b> (${ar(topCat[1])} من أصل ${ar(wrongs.length)} خطأ — ${ar(Math.round((topCat[1] / totalWrong) * 100))}٪)</div>` : ''}
-      <div class="list">
-        ${sortedCats
-          .map(
-            ([cat, count]) => `<button onclick="start(${JSON.stringify(catIds[cat]).replace(/"/g, "'")})">
-            <span class="row">
-              <b>${cat}</b>
-              <small>${ar(count)} أخطاء (${ar(Math.round((count / totalWrong) * 100))}٪) · اضغط للتدريب</small>
-            </span>
-            <div class="bar"><div style="width:${Math.round((count / totalWrong) * 100)}%"></div></div>
-          </button>`
-          )
-          .join('')}
-      </div>
-    </div>` : ''}
-  </div>`);
 }
 
 function startRandomMistakes(count) {
@@ -739,7 +894,7 @@ function renderOpts(q, p, reveal, clickable, elimArr) {
       const isElim = !reveal && eliminated.includes(n);
       const optBtn = `<button class="opt ${m} ${isElim ? 'elim' : ''}" ${clickable ? `onclick="choose(${n})"` : 'disabled'}>
         <b>${LETTERS[n]}</b>
-        <span>${x}</span>
+        <span>${formatMath(x)}</span>
         ${m === 'ok' ? ' ✓' : m === 'no' ? ' ✗' : ''}
       </button>`;
       if (!clickable) return optBtn;
@@ -807,7 +962,7 @@ function ask() {
       <button class="${flags.includes(q.id) ? 'on' : ''}" onclick="flag('${q.id}')">${flags.includes(q.id) ? 'تم تمييز السؤال' : 'تمييز السؤال'}</button>
     </div>
     ${!quiet && step && !reveal ? `<div class="box hint fade-in"><b>تلميح:</b> ${sk.tip}</div>` : ''}
-    ${reveal ? `<div class="box hint fade-in"><b>${p === q.ans ? 'إجابة صحيحة' : p < 0 ? 'هذا هو الحل' : 'إجابة خاطئة'}</b><br>الحل: ${q.exp}</div>` : ''}
+    ${reveal ? `<div class="box hint fade-in"><b>${p === q.ans ? 'إجابة صحيحة' : p < 0 ? 'هذا هو الحل' : 'إجابة خاطئة'}</b><br>الحل: ${formatMath(q.exp)}</div>` : ''}
     ${scratchOpen ? `<div class="scratch-wrap fade-in">
       <div class="scratch-tools">
         <div class="scratch-group">
@@ -1103,6 +1258,8 @@ function report() {
   const exam_ = Boolean(end || examCfg);
   const pl = place;
   const cfg = examCfg;
+  const fc = friendChallenge;
+  friendChallenge = null;
   const changes = [...answerChanges];
   const currentSec = {
     section: cfg ? cfg.section : 1,
@@ -1184,6 +1341,14 @@ function report() {
       ${weakSkills.length ? 'تحتاج مراجعة: ' + weakSkills.join('، ') : 'كل إجاباتك صحيحة!'}
     </div>
 
+    ${fc ? `<div class="box hint">
+      <h3>مقارنة التحدي مع ${fc.name}</h3>
+      <div class="stats-grid" style="margin-top:10px">
+        <div class="stat-card"><b>${ar(totalOk)} / ${ar(res.length)}</b><small>نتيجتك (${avgSec ? ar(avgSec) + ' ث/س' : '—'})</small></div>
+        <div class="stat-card"><b>${ar(fc.score)} / ${ar(fc.total)}</b><small>نتيجة ${fc.name} (${fc.avgSec ? ar(fc.avgSec) + ' ث/س' : '—'})</small></div>
+      </div>
+    </div>` : ''}
+
     <div class="box">
       <h3>تحليل الوقت مقابل الدقة</h3>
       <div class="stats-grid" style="margin-top:10px">
@@ -1205,6 +1370,7 @@ function report() {
     </div>` : ''}
 
     ${retryIds.length && inside ? `<button class="main" onclick="startExam('retry', ${JSON.stringify(retryIds).replace(/"/g, "'")})">إعادة اختبار الأخطاء والبطيئة (${ar(retryIds.length)})</button>` : ''}
+    ${exam_ && resIds.length <= 30 ? `<button onclick="copyChallengeLink(${JSON.stringify(resIds).replace(/"/g, "'")}, ${totalOk}, ${res.length}, ${avgSec})">تحدي صديق (نسخ رابط التحدي)</button>` : ''}
 
     ${allSections.length > 1 ? `<div class="box"><h3>نتيجة الأقسام</h3><div class="cols" style="margin-top:8px">${allSections.map((s) => {
       const sOk = s.list.filter((id, n) => s.picks[n] === (getQ(id) || {}).ans).length;
@@ -1213,10 +1379,7 @@ function report() {
 
     ${pl && firstWrong ? `<button class="main" onclick="train(${firstWrong.q.skill})">ابدأ بمهارة: ${SKILLS[firstWrong.q.skill].name}</button>` : ''}
 
-    <div class="row">
-      <h3>مراجعة الأسئلة</h3>
-      <button onclick="printWorksheet('مراجعة الاختبار', ${JSON.stringify(resIds).replace(/"/g, "'")}, 'dash')">طباعة / حفظ PDF</button>
-    </div>
+    <h3>مراجعة الأسئلة</h3>
     ${res
       .map(
         (r, n) => `<details class="box ${r.ok ? 'ok' : 'no'}">
@@ -1226,113 +1389,17 @@ function report() {
           ${r.ok && r.sec > 60 ? '<span class="badge slow">صحيح · بطيء</span>' : ''}
           ${r.p === undefined ? ' · لم تجب' : ''}
         </summary>
-        <h2>${r.q.q}</h2>
+        <h2>${formatQuestionHtml(r.q.q)}</h2>
         ${renderDiagram(r.q.diagram)}
         <div class="narrow">
           ${renderOpts(r.q, r.p, true, false)}
-          <div>الحل: ${r.q.exp}</div>
+          <div>الحل: ${formatMath(r.q.exp)}</div>
         </div>
       </details>`
       )
       .join('')}
     ${inside ? `<button class="main" onclick="mistakes()">حل أخطائي من جديد</button>` : `<a class="btn" href="#prices">اشترك لتكمل باقي الأسئلة</a>`}
   </div>`);
-}
-
-function printWorksheet(title, idList, backTab) {
-  stop();
-  const qs = idList.map((id) => getQ(id)).filter(Boolean);
-  if (!qs.length) {
-    toast('لا توجد أسئلة للطباعة.');
-    return;
-  }
-  const backAction = inside ? `open_('${backTab || 'dash'}')` : `route()`;
-  show(`<div class="print-sheet">
-    <div class="box row no-print">
-      <div>
-        <b>معاينة الطباعة: ${title}</b>
-        <br><small>اضغط على زر الطباعة واختر "حفظ كـ PDF" من خيارات الطابعة.</small>
-      </div>
-      <div class="row">
-        <button class="main" onclick="window.print()">طباعة / حفظ PDF</button>
-        <button onclick="${backAction}">رجوع</button>
-      </div>
-    </div>
-
-    <div class="box">
-      <div class="row" style="border-bottom:2px solid var(--line);padding-bottom:10px;margin-bottom:14px">
-        <h3>الزبده — ${title}</h3>
-        <small>عدد الأسئلة: ${ar(qs.length)}</small>
-      </div>
-      ${qs
-        .map(
-          (q, n) => `<div class="print-q">
-          <b>${ar(n + 1)}. ${q.q}</b>
-          ${renderDiagram(q.diagram)}
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:8px">
-            ${q.opts.map((o, k) => `<div>${LETTERS[k]}) ${o}</div>`).join('')}
-          </div>
-        </div>`
-        )
-        .join('')}
-    </div>
-
-    <div class="box print-answers">
-      <h3 style="margin-bottom:12px">نموذج الإجابة والشرح</h3>
-      ${qs
-        .map(
-          (q, n) => `<div style="margin-bottom:10px;border-bottom:1px dashed var(--line);padding-bottom:8px">
-          <b>س${ar(n + 1)}: (${LETTERS[q.ans]}) ${q.opts[q.ans]}</b>
-          <div><small>${q.exp}</small></div>
-        </div>`
-        )
-        .join('')}
-    </div>
-  </div>`);
-}
-
-function progress() {
-  stop();
-  const totalSolved = Object.keys(done).length;
-  const totalCorrect = Object.values(done).filter((v) => v === 1).length;
-  const acc = totalSolved ? Math.round((totalCorrect / totalSolved) * 100) : 0;
-  const timeVals = Object.values(times);
-  const avgSec = timeVals.length ? Math.round(timeVals.reduce((a, b) => a + b, 0) / timeVals.length) : 0;
-  const streak = getStreak();
-
-  // آخر 7 أيام
-  const days7 = Array.from({ length: 7 }, (_, i) => {
-    const d = later(i - 6);
-    return { d, count: (log[d] || []).length, label: d.slice(5) };
-  });
-  const maxC = Math.max(5, ...days7.map((x) => x.count));
-
-  show(`
-    <h3>ملخص الأداء</h3>
-    <div class="stats-grid">
-      <div class="stat-card"><b>${ar(totalSolved)}</b><small>سؤال محلول</small></div>
-      <div class="stat-card"><b>${ar(acc)}٪</b><small>نسبة الدقة</small></div>
-      <div class="stat-card"><b>${ar(streak)}</b><small>أيام متتالية</small></div>
-      <div class="stat-card"><b>${avgSec ? ar(avgSec) + ' ث' : '—'}</b><small>متوسط وقت السؤال</small></div>
-    </div>
-    <div class="box">
-      <h3>نشاط آخر ٧ أيام</h3>
-      <svg viewBox="0 0 350 110" style="width:100%;max-width:460px;display:block;margin:8px auto 0">
-        ${days7
-          .map((x, idx) => {
-            const h = Math.round((x.count / maxC) * 65);
-            const xPos = idx * 48 + 14;
-            return `<rect x="${xPos}" y="${78 - h}" width="28" height="${Math.max(3, h)}" rx="6" fill="var(--pri)"/>
-              <text x="${xPos + 14}" y="${73 - h}" text-anchor="middle" fill="var(--ink)" font-size="11">${x.count ? ar(x.count) : ''}</text>
-              <text x="${xPos + 14}" y="98" text-anchor="middle" fill="var(--mute)" font-size="10">${x.label}</text>`;
-          })
-          .join('')}
-      </svg>
-    </div>
-    <h3>تقدّمي حسب المهارة</h3>
-    ${skillsHtml()}
-    <button class="main" onclick="mistakes()">راجع أخطائي (${ar(wrongIds().length)})</button>
-  `);
 }
 
 function toggleBuilderSkill(id) {
@@ -1368,42 +1435,40 @@ function intro() {
 
   show(`
     ${hasSaved ? `<div class="box hint row"><div><b>لديك اختبار غير مكتمل</b><br><small>يمكنك استكماله من حيث توقفت.</small></div><button class="main" onclick="resumeExam()">استكمال الاختبار الحالي</button></div>` : ''}
-    <h3>قوالب الاختبارات السريعة</h3>
-    <div class="exam-cards">
-      <div class="box">
+
+    <div class="cols">
+      <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
         <div>
-          <h3>اختبار محاكي قصير</h3>
-          <p>٢٠ سؤالًا عشوائيًا في ٢٥ دقيقة، مع تحليل الوقت مقابل الدقة.</p>
+          <h3>اختبار محاكي</h3>
+          <small>اختر حجم الاختبار المناسب لك:</small>
+          <div class="sim-picks" style="margin-top:10px">
+            ${[
+              ['short', '٢٠ سؤال · ٢٥ د'],
+              ['full', 'كامل · ٣ أقسام'],
+              ['sim90', '٩٠ سؤال · ٩٠ د'],
+              ['sim100', '١٠٠ سؤال · ١٠٠ د']
+            ]
+              .map(([k, lbl]) => `<button class="chip ${simChoice === k ? 'on' : ''}" onclick="simChoice='${k}';intro()">${lbl}</button>`)
+              .join('')}
+          </div>
         </div>
-        <button class="main" onclick="startExam('short')">ابدأ الاختبار القصير</button>
+        <button class="main" onclick="startExam(simChoice)">ابدأ الاختبار المحدد</button>
       </div>
-      <div class="box">
-        <div>
-          <h3>اختبار قياس كامل</h3>
-          <p>٣ أقسام متتالية (١٥ سؤالًا لكل قسم) بمؤقت ١٨ دقيقة لكل قسم واستراحة بين الأقسام.</p>
-        </div>
-        <button class="main" onclick="startExam('full')">ابدأ الاختبار الكامل</button>
-      </div>
-      <div class="box">
-        <div>
-          <h3>اختبار ٩٠ سؤالًا</h3>
-          <p>محاكاة مكثفة من ٩٠ سؤالًا في ٩٠ دقيقة لاختبار التحمل والسرعة.</p>
-        </div>
-        <button class="main" onclick="startExam('sim90')">ابدأ ٩٠ سؤال / ٩٠ د</button>
-      </div>
-      <div class="box">
-        <div>
-          <h3>اختبار ١٠٠ سؤال</h3>
-          <p>ماراثون قدرات متكامل من ١٠٠ سؤال في ١٠٠ دقيقة.</p>
-        </div>
-        <button class="main" onclick="startExam('sim100')">ابدأ ١٠٠ سؤال / ١٠٠ د</button>
-      </div>
-      <div class="box">
+
+      <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
         <div>
           <h3>تحدي ٥ دقائق</h3>
-          <p>٥ أسئلة سريعة في ٥ دقائق للمراجعة اليومية السريعة.</p>
+          <p style="margin:8px 0 0;color:var(--mute)">٥ أسئلة عشوائية سريعة في ٥ دقائق للمراجعة اليومية.</p>
         </div>
         <button onclick="startExam('challenge')">${challengeDone ? 'تم تحدي اليوم (إعادة)' : 'ابدأ تحدي ٥ دقائق'}</button>
+      </div>
+
+      <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+        <div>
+          <h3>مراجعة الأخطاء السريعة</h3>
+          <p style="margin:8px 0 0;color:var(--mute)">اختبر نفسك في ٥ أسئلة عشوائية من أخطائك المسجلة.</p>
+        </div>
+        <button onclick="startRandomMistakes(5)">حل ٥ من أخطائي</button>
       </div>
     </div>
 
@@ -1530,62 +1595,109 @@ function getDailyLeaks() {
   return [...new Set([...customLeaks, ...daily])];
 }
 
-function leaks() {
+function profile() {
   stop();
-  const ids = getDailyLeaks();
-  const qs = ids.map((id) => getQ(id)).filter(Boolean);
-  show(`<div class="narrow">
+  const totalSolved = Object.keys(done).length;
+  const totalCorrect = Object.values(done).filter((v) => v === 1).length;
+  const acc = totalSolved ? Math.round((totalCorrect / totalSolved) * 100) : 0;
+  const timeVals = Object.values(times);
+  const avgSec = timeVals.length ? Math.round(timeVals.reduce((a, b) => a + b, 0) / timeVals.length) : 0;
+  const streak = getStreak();
+  const days7 = Array.from({ length: 7 }, (_, i) => {
+    const d = later(i - 6);
+    return { d, count: (log[d] || []).length, label: d.slice(5) };
+  });
+  const maxC = Math.max(5, ...days7.map((x) => x.count));
+
+  show(`
+    <div class="stats-grid">
+      <div class="stat-card"><b>${ar(totalSolved)}</b><small>سؤال محلول</small></div>
+      <div class="stat-card"><b>${ar(acc)}٪</b><small>نسبة الدقة</small></div>
+      <div class="stat-card"><b>${ar(streak)}</b><small>أيام متتالية</small></div>
+      <div class="stat-card"><b>${avgSec ? ar(avgSec) + ' ث' : '—'}</b><small>متوسط وقت السؤال</small></div>
+    </div>
+
     <div class="box">
-      <div class="row">
-        <h3>تسريبات اليوم</h3>
-        <span class="badge easy">تحديث ${today()}</span>
+      <h3>نشاط آخر ٧ أيام</h3>
+      <svg viewBox="0 0 350 110" style="width:100%;max-width:460px;display:block;margin:8px auto 0">
+        ${days7
+          .map((x, idx) => {
+            const h = Math.round((x.count / maxC) * 65);
+            const xPos = idx * 48 + 14;
+            return `<rect x="${xPos}" y="${78 - h}" width="28" height="${Math.max(3, h)}" rx="6" fill="var(--pri)"/>
+              <text x="${xPos + 14}" y="${73 - h}" text-anchor="middle" fill="var(--ink)" font-size="11">${x.count ? ar(x.count) : ''}</text>
+              <text x="${xPos + 14}" y="98" text-anchor="middle" fill="var(--mute)" font-size="10">${x.label}</text>`;
+          })
+          .join('')}
+      </svg>
+    </div>
+
+    <div class="box">
+      <h3>الإعدادات</h3>
+      <div class="setting-row">
+        <div>
+          <b>المظهر</b>
+          <br><small>التبديل بين الوضع الفاتح والوضع الداكن.</small>
+        </div>
+        <button class="theme-btn" onclick="toggleTheme()">${themeLabel()}</button>
       </div>
-      <p style="margin:8px 0">أحدث الأسئلة والتجميعات اليومية المختارة للتدريب السريع (${ar(qs.length)} أسئلة).</p>
+      <div class="setting-row">
+        <div>
+          <b>حجم الخط في الأسئلة</b>
+          <br><small>اختر الحجم المريح لعينك.</small>
+        </div>
+        <div class="font-ctrl">
+          <button onclick="setFontScale(-0.1)">أ-</button>
+          <button onclick="setFontScale(0)">عادي</button>
+          <button onclick="setFontScale(0.1)">أ+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div>
+          <b>مراجعة أخطائي تلقائيًا عند الدخول</b>
+          <br><small>حل ٥ أسئلة عشوائية من أخطائك في كل مرة تدخل فيها الموقع.</small>
+        </div>
+        <button class="chip ${autoMistakes ? 'on' : ''}" onclick="toggleAutoMistakes();profile()">${autoMistakes ? 'مفعّل' : 'متوقف'}</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <b>ميعاد اختبارك</b>
+          <br><small>لتحديث هدفك اليومي تلقائيًا.</small>
+        </div>
+        <input type="date" style="width:auto" min="${later(1)}" value="${examDay}" onchange="examDay=this.value;put('qdexam',examDay);profile()">
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>البيانات والحساب</h3>
+      ${user ? `<div style="margin-bottom:8px">المستخدم: <b>${user.name}</b> (${user.email})</div>` : ''}
+      <small style="display:block;margin-bottom:12px">بياناتك محفوظة محليًا على هذا الجهاز.</small>
       <div class="dash-actions">
-        <button class="main" onclick="start(getDailyLeaks())">ابدأ حل تسريبات اليوم</button>
-        <button onclick="printWorksheet('تسريبات اليوم - ${today()}', getDailyLeaks(), 'leaks')">طباعة تسريبات اليوم (PDF)</button>
+        <button onclick="exportBackup()">تصدير نسخة احتياطية</button>
+        <label class="btn" style="background:var(--card);color:var(--ink);border:1.5px solid var(--line)">
+          استعادة نسخة
+          <input type="file" accept=".json" style="display:none" onchange="importBackup(this)">
+        </label>
+        <button onclick="adminPrompt()">لوحة الإدارة</button>
       </div>
     </div>
-    <div class="list">
-      ${qs
-        .map(
-          (q, n) => `<button onclick="start(['${q.id}'])">
-          <span class="row">
-            <b>س${ar(n + 1)}: ${q.q.split('\n')[0]}</b>
-            <small>${getMistakeCategory(q)}</small>
-          </span>
-        </button>`
-        )
-        .join('')}
-    </div>
-  </div>`);
+  `);
 }
 
-function account() {
-  stop();
-  show(`<div class="box narrow">
-    <h3>حسابي والإعدادات</h3>
-    ${user ? `<div>مرحبًا <b>${user.name}</b> (${user.email})</div>` : ''}
-    <div class="box" style="background:var(--bg)">
-      <div class="row">
-        <div>
-          <b>مراجعة أخطائي التلقائية عند الدخول</b>
-          <br><small>عند تفعيلها، ستبدأ تلقائيًا بحل ٥ أسئلة عشوائية من أخطائك في كل مرة تدخل فيها الموقع.</small>
-        </div>
-        <button class="chip ${autoMistakes ? 'on' : ''}" onclick="toggleAutoMistakes();account()">${autoMistakes ? 'مفعّل' : 'متوقف'}</button>
-      </div>
-    </div>
-    <small>بياناتك محفوظة محليًا على هذا الجهاز. للمزامنة السحابية بين الأجهزة يلزم ربط الموقع بقاعدة بيانات.</small>
-    <div class="row">
-      <button onclick="exportBackup()">تصدير نسخة احتياطية</button>
-      <label class="btn" style="background:var(--card);color:var(--ink);border:1.5px solid var(--line)">
-        استعادة نسخة
-        <input type="file" accept=".json" style="display:none" onchange="importBackup(this)">
-      </label>
-    </div>
-    <button onclick="adminPrompt()">لوحة الإدارة</button>
-    <a class="btn" href="#home">العودة للرئيسية</a>
-  </div>`);
+function mistakes() { open_('study', 'mistakes'); }
+function leaks() { open_('study', 'leaks'); }
+function progress() { open_('profile'); }
+function account() { open_('profile'); }
+
+function open_(f, sub) {
+  tab = f;
+  if (f === 'study') return study(sub);
+  ({
+    dash,
+    study,
+    exam: intro,
+    profile
+  })[f]();
 }
 
 function adminPrompt() {
@@ -1598,17 +1710,78 @@ function adminPrompt() {
   admin();
 }
 
-function open_(f) {
-  tab = f;
-  ({
-    dash,
-    train: () => train(),
-    leaks,
-    exam: intro,
-    mistakes,
-    progress,
-    account
-  })[f]();
+function copyChallengeLink(ids, score, total, avgSec) {
+  const myName = (user && user.name) || 'صديقك';
+  const payload = [ids.join(','), encodeURIComponent(myName), score, total, avgSec || 0].join('|');
+  const base = location.href.split('#')[0];
+  const url = `${base}#challenge=${payload}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(
+      () => toast('تم نسخ رابط التحدي! أرسله لصديقك الآن.'),
+      () => prompt('انسخ رابط التحدي وأرسله لصديقك:', url)
+    );
+  } else {
+    prompt('انسخ رابط التحدي وأرسله لصديقك:', url);
+  }
+}
+
+function showFriendChallenge(payload) {
+  const parts = payload.split('|');
+  const ids = (parts[0] || '').split(',').filter((id) => getQ(id));
+  if (!ids.length) return routeHome();
+  const fc = {
+    ids,
+    name: decodeURIComponent(parts[1] || 'صديقك'),
+    score: +(parts[2] || 0),
+    total: +(parts[3] || ids.length),
+    avgSec: +(parts[4] || 0)
+  };
+  show(`<div class="box narrow">
+    <h3>تحدي من ${fc.name}</h3>
+    <p>تحدّاك <b>${fc.name}</b> في <b>${ar(ids.length)}</b> أسئلة قدرات كمي.</p>
+    <div class="stats-grid">
+      <div class="stat-card"><b>${ar(fc.score)} / ${ar(fc.total)}</b><small>نتيجة ${fc.name}</small></div>
+      <div class="stat-card"><b>${fc.avgSec ? ar(fc.avgSec) + ' ث' : '—'}</b><small>متوسط سرعته</small></div>
+    </div>
+    <button class="main" onclick="launchFriendChallenge(${JSON.stringify(fc).replace(/"/g, "'")})">اقبل التحدي وابدأ الآن</button>
+    <a class="btn" style="background:var(--card);color:var(--ink);border:1.5px solid var(--line)" href="#home">العودة للرئيسية</a>
+  </div>`, 'home');
+}
+
+function launchFriendChallenge(fc) {
+  friendChallenge = fc;
+  const mins = Math.max(2, Math.ceil((fc.ids.length * 60) / 60));
+  startExam('custom', fc.ids, mins);
+}
+
+function routeHome() {
+  location.hash = 'home';
+}
+
+function heroCharactersSvg() {
+  return `<div class="hero-chars" aria-hidden="true">
+    <svg viewBox="0 0 140 190">
+      <path d="M35 185 L44 105 Q70 95 96 105 L105 185 Z" fill="#FFFDF8" stroke="#261C12" stroke-width="2.5"/>
+      <line x1="70" y1="102" x2="70" y2="145" stroke="#D8CEBA" stroke-width="2"/>
+      <circle cx="70" cy="66" r="24" fill="#F2C29B" stroke="#261C12" stroke-width="2.5"/>
+      <circle cx="62" cy="66" r="2.8" fill="#261C12"/>
+      <circle cx="78" cy="66" r="2.8" fill="#261C12"/>
+      <path d="M63 77 Q70 83 77 77" fill="none" stroke="#261C12" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M40 52 Q70 28 100 52 L110 120 Q95 125 88 100 L88 64 Q70 55 52 64 L52 100 Q45 125 30 120 Z" fill="#FFFFFF" stroke="#261C12" stroke-width="2.2"/>
+      <path d="M44 52 Q70 32 96 52 L92 60 Q70 48 48 60 Z" fill="#C92A2A"/>
+      <path d="M36 86 L48 86 M92 86 L104 86 M34 102 L46 102 M94 102 L106 102" stroke="#C92A2A" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="70" cy="44" rx="22" ry="5.5" fill="none" stroke="#1A140E" stroke-width="6"/>
+    </svg>
+    <svg viewBox="0 0 140 190">
+      <path d="M34 185 L44 96 Q70 88 96 96 L106 185 Z" fill="#1B1918" stroke="#000" stroke-width="2.5"/>
+      <path d="M40 68 Q40 34 70 34 Q100 34 100 68 L104 118 Q70 126 36 118 Z" fill="#23201F" stroke="#000" stroke-width="2.5"/>
+      <circle cx="70" cy="68" r="21" fill="#F5C9A6" stroke="#261C12" stroke-width="2"/>
+      <circle cx="62" cy="67" r="2.7" fill="#261C12"/>
+      <circle cx="78" cy="67" r="2.7" fill="#261C12"/>
+      <path d="M64 77 Q70 82 76 77" fill="none" stroke="#261C12" stroke-width="2.3" stroke-linecap="round"/>
+      <line x1="70" y1="108" x2="70" y2="180" stroke="#F4B41A" stroke-width="1.5" stroke-dasharray="4,4"/>
+    </svg>
+  </div>`;
 }
 
 const card = (t, d) => `<div class="box"><h3>${t}</h3><div>${d}</div></div>`;
@@ -1620,15 +1793,19 @@ const plans = () => `<div class="cols">
 const PAGES = {
   home: () => `<div class="hero split">
     <div>
+      <p class="hero-welcome">أهلاً بدكتور الغد، مهندس المستقبل، مربي الأجيال القادم، حامي المملكة وشيخ الشيوخ.. أهلاً بمستقبل المملكة وحاميها، أيًا كان حلمك اجعلنا جزءًا منه.. أهلاً بك في الزبده</p>
       <h1>اعرف إنت بتغلط فين في الكمي، وذاكره</h1>
       <p>تدريب على القدرات بشرح فوري وتقرير لكل مهارة.</p>
       <a class="btn" href="#try">جرّب ١٠ أسئلة مجانًا</a>
       <a class="btn" href="#prices">الأسعار</a>
     </div>
-    <div class="box">
-      <small>${SKILLS[BASE_QUESTIONS[0].skill].name}</small>
-      <h2>${BASE_QUESTIONS[0].q}</h2>
-      ${renderOpts(BASE_QUESTIONS[0], BASE_QUESTIONS[0].ans, true, false)}
+    <div>
+      ${heroCharactersSvg()}
+      <div class="box" style="margin-top:14px">
+        <small>${SKILLS[BASE_QUESTIONS[0].skill].name}</small>
+        <h2>${formatQuestionHtml(BASE_QUESTIONS[0].q)}</h2>
+        ${renderOpts(BASE_QUESTIONS[0], BASE_QUESTIONS[0].ans, true, false)}
+      </div>
     </div>
   </div>
   <h3>المميزات</h3>
@@ -1704,6 +1881,10 @@ function doLogin() {
 function route() {
   stop();
   const h = location.hash.slice(1) || 'home';
+  if (h.startsWith('challenge=')) {
+    inside = false;
+    return showFriendChallenge(h.slice(10));
+  }
   inside = h === 'app';
   if (inside) {
     if (autoMistakes && !sessionStorage.getItem('qd_auto_ran') && wrongIds().length > 0) {
