@@ -99,6 +99,10 @@ let scratchSize = 3;
 let scratchHistory = [];
 let scratchImg = null;
 
+// يمنع حقن HTML من الأسماء القادمة من الروابط أو الإدخال
+const clean = (t) => String(t || '').replace(/[<>&"'`\\]/g, '').slice(0, 40);
+if (user) user = { name: clean(user.name), email: clean(user.email) };
+
 function toast(msg) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
   const el = document.createElement('div');
@@ -520,7 +524,7 @@ function dash() {
         ? `<div class="box row"><div><b>حدد مستواك في دقيقتين</b><br><small>سؤال من كل مهارة لنقترح عليك نقطة البداية الأنسب.</small></div><button onclick="placement()">ابدأ تحديد المستوى</button></div>`
         : topCat
         ? `<div class="box hint row"><div><b>ركّز هنا: ${topCat[0]}</b><br><small>هذا أكثر مجال فيه أخطاء مسجلة لديك (${ar(topCat[1])} أسئلة).</small></div><button class="main" onclick="start(${JSON.stringify(catIds[topCat[0]]).replace(/"/g, "'")})">تدرّب عليها الآن</button></div>`
-        : `<div class="box row"><div><b>استمر في التقدم</b><br><small>تصفح المهارات الثمانية واختر ما يناسبك.</small></div><button onclick="open_('study')">تصفح المهارات</button></div>`
+        : `<div class="box row"><div><b>استمر في التقدم</b><br><small>تصفح المهارات واختر ما يناسبك.</small></div><button onclick="open_('study')">تصفح المهارات</button></div>`
     }
   `);
 }
@@ -1564,7 +1568,9 @@ function importBackup(input) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const data = JSON.parse(reader.result);
+      // إزالة أي وسوم HTML من ملف النسخة
+      const data = JSON.parse(reader.result, (k, v) => (typeof v === 'string' ? v.replace(/[<>]/g, '') : v));
+      if (data.user) data.user = { name: clean(data.user.name), email: clean(data.user.email) };
       if (data.done) { done = data.done; put('qd2', done); }
       if (data.rev) { rev = data.rev; put('qdrev', rev); }
       if (data.log) { log = data.log; put('qdlog', log); }
@@ -1678,7 +1684,6 @@ function profile() {
           استعادة نسخة
           <input type="file" accept=".json" style="display:none" onchange="importBackup(this)">
         </label>
-        <button onclick="adminPrompt()">لوحة الإدارة</button>
       </div>
     </div>
   `);
@@ -1700,16 +1705,6 @@ function open_(f, sub) {
   })[f]();
 }
 
-function adminPrompt() {
-  const pin = prompt('أدخل رمز الإدارة (الافتراضي 1234):');
-  if (pin === null) return;
-  if (pin !== '1234') {
-    toast('رمز غير صحيح');
-    return;
-  }
-  admin();
-}
-
 function copyChallengeLink(ids, score, total, avgSec) {
   const myName = (user && user.name) || 'صديقك';
   const payload = [ids.join(','), encodeURIComponent(myName), score, total, avgSec || 0].join('|');
@@ -1725,13 +1720,21 @@ function copyChallengeLink(ids, score, total, avgSec) {
   }
 }
 
+function safeName(raw) {
+  try {
+    return clean(decodeURIComponent(raw || '')) || 'صديقك';
+  } catch (e) {
+    return 'صديقك';
+  }
+}
+
 function showFriendChallenge(payload) {
   const parts = payload.split('|');
   const ids = (parts[0] || '').split(',').filter((id) => getQ(id));
   if (!ids.length) return routeHome();
   const fc = {
     ids,
-    name: decodeURIComponent(parts[1] || 'صديقك'),
+    name: safeName(parts[1]),
     score: +(parts[2] || 0),
     total: +(parts[3] || ids.length),
     avgSec: +(parts[4] || 0)
@@ -1759,27 +1762,47 @@ function routeHome() {
 }
 
 function heroCharactersSvg() {
+  const grad = (id, a, b) => `<radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
+  // جسم على شكل قطرة زبدة طرية
+  const body = 'M80 44C112 46 132 78 134 116C138 130 148 150 136 164C128 172 122 164 114 172C104 184 92 172 80 176C66 182 56 170 46 172C34 176 20 166 25 150C28 138 26 130 28 116C32 76 50 46 80 44Z';
+  const limbs = `<path d="M62 172v18M98 172v18" stroke="#E5A93A" stroke-width="13" stroke-linecap="round"/>
+    <ellipse cx="57" cy="194" rx="16" ry="8" fill="url(#shoe)"/><ellipse cx="103" cy="194" rx="16" ry="8" fill="url(#shoe)"/>
+    <path d="M31 126Q10 122 12 100M129 126Q146 138 144 152" fill="none" stroke="#F2BD45" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="12" cy="98" r="9" fill="url(#butter)"/><circle cx="144" cy="153" r="9" fill="url(#butter)"/>`;
+  const eye = (x) => `<ellipse cx="${x}" cy="102" rx="9" ry="12" fill="#2B1A0E"/><circle cx="${x + 3}" cy="97" r="3.8" fill="#fff"/><circle cx="${x - 3}" cy="108" r="1.6" fill="#fff"/>`;
+  const face = `${eye(63)}${eye(97)}
+    <circle cx="47" cy="121" r="8" fill="#F0785A" opacity=".45"/><circle cx="113" cy="121" r="8" fill="#F0785A" opacity=".45"/>
+    <path d="M66 122Q80 146 94 122Z" fill="#7A2620" stroke="#7A2620" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M73 133Q80 129 87 133Q80 140 73 133Z" fill="#F07A72"/>`;
+  const shine = '<ellipse cx="44" cy="143" rx="5" ry="14" fill="#fff" opacity=".5" transform="rotate(18 44 143)"/>';
+  const cloth = 'M80 26C42 26 26 56 25 92C23 120 14 140 10 154Q30 164 46 148L45 92L115 92L114 148Q130 164 150 154C146 140 137 120 135 92C134 56 118 26 80 26Z';
   return `<div class="hero-chars" aria-hidden="true">
-    <svg viewBox="0 0 140 190">
-      <path d="M35 185 L44 105 Q70 95 96 105 L105 185 Z" fill="#FFFDF8" stroke="#261C12" stroke-width="2.5"/>
-      <line x1="70" y1="102" x2="70" y2="145" stroke="#D8CEBA" stroke-width="2"/>
-      <circle cx="70" cy="66" r="24" fill="#F2C29B" stroke="#261C12" stroke-width="2.5"/>
-      <circle cx="62" cy="66" r="2.8" fill="#261C12"/>
-      <circle cx="78" cy="66" r="2.8" fill="#261C12"/>
-      <path d="M63 77 Q70 83 77 77" fill="none" stroke="#261C12" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M40 52 Q70 28 100 52 L110 120 Q95 125 88 100 L88 64 Q70 55 52 64 L52 100 Q45 125 30 120 Z" fill="#FFFFFF" stroke="#261C12" stroke-width="2.2"/>
-      <path d="M44 52 Q70 32 96 52 L92 60 Q70 48 48 60 Z" fill="#C92A2A"/>
-      <path d="M36 86 L48 86 M92 86 L104 86 M34 102 L46 102 M94 102 L106 102" stroke="#C92A2A" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="70" cy="44" rx="22" ry="5.5" fill="none" stroke="#1A140E" stroke-width="6"/>
+    <svg viewBox="0 0 160 210">
+      <defs>
+        ${grad('butter', '#FFF0A8', '#EDB032')}
+        ${grad('shoe', '#FFFFFF', '#BFC8C6')}
+        <pattern id="check" width="10" height="10" patternUnits="userSpaceOnUse">
+          <rect width="10" height="10" fill="#FBF7F2"/><path d="M0 0h5v5H0zM5 5h5v5H5z" fill="#C4262E"/>
+        </pattern>
+      </defs>
+      <ellipse cx="80" cy="202" rx="52" ry="6" fill="#000" opacity=".18"/>
+      ${limbs}
+      <path d="${cloth}" fill="url(#check)"/>
+      <path d="${body}" fill="url(#butter)"/>
+      ${shine}${face}
+      <path d="M36 86Q38 38 80 38Q122 38 124 86Q104 68 80 70Q56 68 36 86Z" fill="url(#check)"/>
+      <path d="M39 61Q80 37 121 61M37 70Q80 47 123 70" fill="none" stroke="#17120F" stroke-width="7" stroke-linecap="round"/>
     </svg>
-    <svg viewBox="0 0 140 190">
-      <path d="M34 185 L44 96 Q70 88 96 96 L106 185 Z" fill="#1B1918" stroke="#000" stroke-width="2.5"/>
-      <path d="M40 68 Q40 34 70 34 Q100 34 100 68 L104 118 Q70 126 36 118 Z" fill="#23201F" stroke="#000" stroke-width="2.5"/>
-      <circle cx="70" cy="68" r="21" fill="#F5C9A6" stroke="#261C12" stroke-width="2"/>
-      <circle cx="62" cy="67" r="2.7" fill="#261C12"/>
-      <circle cx="78" cy="67" r="2.7" fill="#261C12"/>
-      <path d="M64 77 Q70 82 76 77" fill="none" stroke="#261C12" stroke-width="2.3" stroke-linecap="round"/>
-      <line x1="70" y1="108" x2="70" y2="180" stroke="#F4B41A" stroke-width="1.5" stroke-dasharray="4,4"/>
+    <svg viewBox="0 0 160 210">
+      <defs>${grad('scarf', '#4FB3A5', '#135E57')}</defs>
+      <ellipse cx="80" cy="202" rx="52" ry="6" fill="#000" opacity=".18"/>
+      ${limbs}
+      <path d="M80 24C36 24 20 62 21 100C22 134 14 154 24 166Q80 196 136 166C146 154 138 134 139 100C140 62 124 24 80 24Z" fill="url(#scarf)"/>
+      <path d="${body}" fill="url(#butter)" transform="translate(12 18) scale(.85)"/>
+      ${face}
+      <path d="M53 94l-7-4M107 94l7-4" stroke="#2B1A0E" stroke-width="3" stroke-linecap="round"/>
+      <path d="M37 98Q36 46 80 46Q124 46 123 98Q110 68 80 68Q50 68 37 98Z" fill="url(#scarf)"/>
+      <path d="M40 142Q80 164 120 142Q118 176 80 178Q42 176 40 142Z" fill="url(#scarf)"/>
     </svg>
   </div>`;
 }
@@ -1793,7 +1816,6 @@ const plans = () => `<div class="cols">
 const PAGES = {
   home: () => `<div class="hero split">
     <div>
-      <p class="hero-welcome">أهلاً بدكتور الغد، مهندس المستقبل، مربي الأجيال القادم، حامي المملكة وشيخ الشيوخ.. أهلاً بمستقبل المملكة وحاميها، أيًا كان حلمك اجعلنا جزءًا منه.. أهلاً بك في الزبده</p>
       <h1>اعرف إنت بتغلط فين في الكمي، وذاكره</h1>
       <p>تدريب على القدرات بشرح فوري وتقرير لكل مهارة.</p>
       <a class="btn" href="#try">جرّب ١٠ أسئلة مجانًا</a>
@@ -1873,7 +1895,7 @@ const PAGES = {
 function doLogin() {
   const name = (document.getElementById('uname').value || '').trim() || 'متدرب الزبده';
   const email = (document.getElementById('uemail').value || '').trim() || 'student@zubda.local';
-  user = { name, email };
+  user = { name: clean(name), email: clean(email) };
   put('qduser', user);
   location.hash = 'app';
 }
@@ -1899,96 +1921,9 @@ function route() {
   show(PAGES[pg](), pg);
 }
 
-// لوحة الإدارة
-const esc = (t) =>
-  t.trim().replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const val = (id) => document.getElementById(id).value;
-
-function admin() {
-  stop();
-  const f = (id, l) => `<label>${l}<input id="${id}"></label>`;
-  show(`<div class="narrow">
-    <div class="row">
-      <h3>لوحة الإدارة</h3>
-      <button onclick="open_('account')">رجوع</button>
-    </div>
-    <small>الأسئلة المضافة تُحفظ محليًا على هذا الجهاز. يمكنك تصديرها لإضافتها لملف الأسئلة الرسمي.</small>
-    <div class="box" style="display:flex;flex-direction:column;gap:10px">
-      <label>المهارة<select id="as">${SKILLS.map((sk) => `<option value="${sk.id}">${sk.name}</option>`).join('')}</select></label>
-      <label>الصعوبة<select id="ad"><option value="easy">سهل</option><option value="medium" selected>متوسط</option><option value="hard">صعب</option></select></label>
-      ${f('aq', 'السؤال')}
-      ${LETTERS.map((l, n) => f('a' + n, 'الاختيار ' + l)).join('')}
-      <label>الإجابة الصحيحة<select id="ac">${LETTERS.map((l, n) => `<option value="${n}">${l}</option>`).join('')}</select></label>
-      ${f('ae', 'الشرح')}
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="aleak" style="width:auto;min-height:auto"> إضافة إلى تسريبات اليوم</label>
-      <div class="row">
-        <button class="main" onclick="addQ()">أضف السؤال</button>
-        <button onclick="exportQuestions()">تصدير الأسئلة المضافة</button>
-      </div>
-      <b id="am"></b>
-    </div>
-    <h3>أسئلتك المضافة (${ar(mine.length)})</h3>
-    ${mine
-      .map(
-        (m, n) => `<div class="box row">
-        <span>${m.q}</span>
-        <button onclick="delQ(${n})">حذف</button>
-      </div>`
-      )
-      .join('')}
-  </div>`);
-}
-
-function addQ() {
-  const qText = esc(val('aq'));
-  const opts = [0, 1, 2, 3].map((n) => esc(val('a' + n)));
-  const exp = esc(val('ae'));
-  if (!qText || !exp || opts.some((x) => !x)) {
-    document.getElementById('am').textContent = 'املأ كل الخانات';
-    return;
-  }
-  mine.push({
-    id: 'c' + Date.now(),
-    skill: +val('as'),
-    q: qText,
-    opts,
-    ans: +val('ac'),
-    exp,
-    diff: val('ad'),
-    isLeak: !!document.getElementById('aleak').checked,
-    addedDate: today(),
-    diagram: null
-  });
-  put('qdmine', mine);
-  admin();
-}
-
-function delQ(n) {
-  const removed = mine[n];
-  if (!removed) return;
-  mine.splice(n, 1);
-  put('qdmine', mine);
-  // حذف بيانات السؤال المحذوف فقط دون مسح سجل المذاكرة اليومي
-  delete done[removed.id];
-  delete rev[removed.id];
-  flags = flags.filter((id) => id !== removed.id);
-  put('qd2', done);
-  put('qdrev', rev);
-  put('qdflag', flags);
-  admin();
-}
-
-function exportQuestions() {
-  const blob = new Blob([JSON.stringify(mine, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'custom-questions.json';
-  a.click();
-}
-
 // اختصارات لوحة المفاتيح أثناء التدريب/الاختبار
 document.addEventListener('keydown', (e) => {
-  if (!list.length || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  if (!document.querySelector('.q-page') || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
   if (['1', '2', '3', '4'].includes(e.key)) {
     choose(+e.key - 1);
   } else if (e.key === 'ArrowLeft' && idx + 1 < list.length) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zubda-v1';
+const CACHE_NAME = 'zubda-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -24,9 +24,18 @@ self.addEventListener('activate', (e) => {
   self.clients.claim();
 });
 
+// الشبكة أولًا حتى تصل التحديثات، والكاش عند انقطاع الإنترنت
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
   e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request))
+    fetch(e.request, { cache: 'no-cache' })
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          e.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)));
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });
