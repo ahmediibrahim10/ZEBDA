@@ -176,21 +176,65 @@ async function cloudInit() {
 
 async function authSubmit() {
   const val = (id) => (document.getElementById(id) || {}).value || '';
-  const email = val('a-email').trim();
+  const email = val('a-email').trim().toLowerCase();
   const password = val('a-pass');
   const name = safe(val('a-name').trim());
+  const submit = document.querySelector('.auth-card button[type="submit"]');
+  const originalLabel = submit ? submit.textContent : '';
+
+  if (!sb) return toast('الاتصال بخدمة الحسابات غير متاح حاليًا. حدّث الصفحة وحاول مرة أخرى.');
   if (signupMode && !name) return toast('اكتب اسمك.');
-  if (!email || password.length < 6) return toast('اكتب الإيميل وكلمة سر من ٦ أحرف على الأقل.');
-  const { data, error } = signupMode
-    ? await sb.auth.signUp({ email, password, options: { data: { name } } })
-    : await sb.auth.signInWithPassword({ email, password });
-  if (error) {
-  console.error('Auth error:', error);
-  return toast('خطأ التسجيل: ' + error.message);
-}
-  if (!data.session) return toast('أكّد بريدك ثم سجّل الدخول.');
-  location.hash = 'app';
-  location.reload();
+  if (!email || password.length < 6) return toast('اكتب إيميلًا صحيحًا وكلمة سر من ٦ أحرف على الأقل.');
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = signupMode ? 'جارٍ إنشاء الحساب...' : 'جارٍ تسجيل الدخول...';
+  }
+
+  try {
+    const { data, error } = signupMode
+      ? await sb.auth.signUp({ email, password, options: { data: { name } } })
+      : await sb.auth.signInWithPassword({ email, password });
+
+    if (error) {
+      console.error(signupMode ? 'Supabase signup error:' : 'Supabase signin error:', error);
+      const raw = String(error.message || '');
+      const code = String(error.code || '');
+      let message;
+      if (/already registered|already exists|user.*exists/i.test(raw) || /user_already_exists|email_exists|identity_already_exists/i.test(code)) {
+        message = 'الإيميل ده مسجل بالفعل. جرّب تسجيل الدخول بدل إنشاء حساب جديد.';
+      } else if (/weak password|password.*(short|characters|length)/i.test(raw) || /weak_password/i.test(code)) {
+        message = 'كلمة السر ضعيفة. استخدم كلمة سر أطول من ٦ أحرف.';
+      } else if (/signup.*disabled|signups.*disabled/i.test(raw) || /signup_disabled/i.test(code)) {
+        message = 'إنشاء الحسابات متوقف حاليًا من إعدادات الخدمة.';
+      } else if (/rate limit|too many requests/i.test(raw) || /over_email_send_rate_limit|over_request_rate_limit/i.test(code)) {
+        message = 'محاولات كثيرة في وقت قصير. استنى شوية وجرب تاني.';
+      } else if (/invalid email/i.test(raw)) {
+        message = 'صيغة البريد الإلكتروني غير صحيحة.';
+      } else {
+        message = 'تعذر ' + (signupMode ? 'إنشاء الحساب' : 'تسجيل الدخول') + ': ' + (raw || 'خطأ غير معروف');
+      }
+      return toast(message);
+    }
+
+    if (signupMode && data.user && !data.session) {
+      toast('تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم ارجع وسجّل الدخول.');
+      return;
+    }
+    if (!data.session) {
+      toast('لم يتم إنشاء جلسة دخول. راجع بريدك الإلكتروني إذا طُلب منك التأكيد، ثم حاول تسجيل الدخول.');
+      return;
+    }
+    location.hash = 'app';
+    location.reload();
+  } catch (e) {
+    console.error('Authentication request failed:', e);
+    toast('تعذر الاتصال بخدمة الحسابات: ' + (e?.message || 'تحقق من الإنترنت وحاول مرة أخرى.'));
+  } finally {
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = originalLabel;
+    }
+  }
 }
 
 async function signOut() {
