@@ -1,10 +1,12 @@
-const CACHE_NAME = 'zubda-v15';
+const CACHE_NAME = 'zubda-v19';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './questions.js',
   './app.js',
+  './cloud.js',
+  './config.js',
   './icon-192.png',
   './icon-512.png',
   './manifest.webmanifest'

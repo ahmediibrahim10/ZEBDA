@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الأدمن | الزبده</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:900px;margin:auto;padding:16px}
+input,select,textarea,button{font:inherit;padding:8px;margin:4px 0}textarea{width:100%;min-height:90px}
+table{width:100%;border-collapse:collapse}td,th{border:1px solid #8886;padding:6px}.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<h1>لوحة الأدمن</h1>
+<p id="msg"></p>
+<nav hidden id="nav">
+  <button onclick="students()">الطلاب</button> <button onclick="questions()">الأسئلة</button> <button onclick="stats()">الإحصاءات</button>
+</nav>
+<div id="view"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

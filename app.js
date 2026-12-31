@@ -70,6 +70,77 @@ let autoMistakes = localStorage.getItem('qd_auto_mistakes') === '1';
 let user = load('qduser', null);
 let theme = localStorage.getItem('qdtheme') || 'auto';
 
+// حذف تقدم الأسئلة المصورة المحذوفة (q204 فأكثر)
+const isGone = (id) => /^q\d+$/.test(id) && +String(id).slice(1) > 203;
+function purgeRemoved() {
+  [['qd2', done], ['qdrev', rev], ['qdtime', times], ['qd_mcounts', mistakeCounts]].forEach(([key, obj]) => {
+    const old = Object.keys(obj || {}).filter(isGone);
+    old.forEach((id) => delete obj[id]);
+    if (old.length) put(key, obj);
+  });
+  if (Array.isArray(flags) && flags.some(isGone)) {
+    flags = flags.filter((id) => !isGone(id));
+    put('qdflag', flags);
+  }
+}
+
+// طريقة سريعة حسب نوع السؤال
+const QUICK = [
+  [/يبين الجدول/, 'اقرأ السؤال قبل الجدول. وفي المتوسط: اختر رقمًا قريبًا واجمع الفروق عنه.'],
+  [/فئة|فئتي|فئات/, 'افترض الكل من فئة واحدة، ثم اقسم الفرق على فرق الفئتين. ولو الأعداد متساوية اقسم المبلغ على مجموع الفئات.'],
+  [/عمر/, 'جرّب الاختيارات على شرط السؤال، وتذكّر أن فرق العمرين ثابت.'],
+  [/أكمل النمط|العدد التالي/, 'احسب الفروق أولًا، ولو ما ظهرت قاعدة جرّب الضرب أو المربعات أو مجموع السابقين.'],
+  [/قارن/, 'لا تكمل الحساب إذا اتضح الأكبر. ومع المجهول جرّب صفر و١ وعدد سالب وكسر.'],
+  [/عقربي/, 'عند الساعة التامة: كل ساعة بين العقربين تساوي ٣٠ درجة.'],
+  [/اليوم بعد/, 'خذ باقي القسمة على ٧ فقط وعدّه من اليوم.'],
+  [/خصم|ارتفع|٪/, 'احسب ١٠٪ أولًا ثم ضاعفها، أو اضرب مباشرة في النسبة المتبقية.'],
+  [/معًا/, 'لعاملين: حاصل الضرب ÷ المجموع.'],
+  [/متوسط/, 'المتوسط الجديد + (الزيادة × عدد الأعداد القديمة) = العدد الجديد.'],
+  [/نسبة|بنسبة/, 'اجمع أجزاء النسبة، واقسم المبلغ عليها، ثم اضرب في الجزء المطلوب.'],
+  [/متتالية/, 'الأوسط = المجموع ÷ عدد الأعداد.'],
+  [/[٠-٩]س|(^|[\s(])س([\s^)،؟=]|$)/, 'عوّض بالاختيارات في المعادلة، وابدأ بالأوسط.']
+];
+// مدرب السرعة: يبدأ بما حللته صح لكن ببطء، ثم يكمل بأسئلة جديدة
+const TARGET_SEC = 60;
+let speedList = null;
+function speedDrill() {
+  const all = allQuestions();
+  const slow = all.filter((q) => done[q.id] === 1 && times[q.id] > TARGET_SEC).map((q) => q.id);
+  const fresh = shuffled(all.filter((q) => !(q.id in done)).map((q) => q.id));
+  start([...shuffled(slow), ...fresh].slice(0, 10));
+  speedList = list;
+  stepSpeed();
+  show_speed();
+}
+function show_speed() {
+  const bar = document.querySelector('.q-meta');
+  if (!bar || list !== speedList || document.getElementById('spd')) return;
+  bar.insertAdjacentHTML('beforeend', '<small id="spd" class="badge"></small>');
+  stepSpeed();
+}
+function stepSpeed() {
+  const el = document.getElementById('spd');
+  if (!el) return;
+  if (!qStart) return void (el.textContent = 'تم');
+  const left = TARGET_SEC - Math.round((Date.now() - qStart) / 1000);
+  el.textContent = left >= 0 ? `⏱ ${ar(left)}` : `تأخرت ${ar(-left)} ث`;
+}
+setInterval(() => {
+  show_speed();
+  stepSpeed();
+}, 500);
+
+function solutionHtml(q) {
+  const steps = String(q.exp || '').split(/(?:\.|،)\s+/).map((x) => x.replace(/\.$/, '').trim()).filter(Boolean);
+  const quick = QUICK.find(([re]) => re.test(q.q));
+  const tip = quick ? quick[1] : (SKILLS[q.skill] || {}).tip;
+  const body = steps.length > 1 ? `<ol>${steps.map((x) => `<li>${formatMath(x)}</li>`).join('')}</ol>` : `<div>${formatMath(q.exp)}</div>`;
+  const t = times[q.id];
+  const speed = t ? `<p>وقتك: ${ar(t)} ث · ${t <= TARGET_SEC ? 'ضمن الهدف 👏' : 'الهدف ٦٠ ث، جرّب الطريقة السريعة'}</p>` : '';
+  return speed + `<b>خطوات الحل:</b>${body}${tip ? `<p><b>⚡ طريقة سريعة:</b> ${tip}</p>` : ''}`;
+}
+purgeRemoved();
+
 // حالة الجلسة الحالية
 let list = [];
 let idx = 0;
@@ -363,6 +434,8 @@ function track(id, ok) {
 function saveAnswer(id, ok) {
   track(id, ok);
   done[id] = ok ? 1 : 0;
+  sendEvent('answer', id, Boolean(ok));
+  scheduleSync();
   put('qd2', done);
   if (!ok) {
     mistakeCounts[id] = (mistakeCounts[id] || 0) + 1;
@@ -380,6 +453,8 @@ function getMistakeCategory(q) {
   if (!q) return 'الحساب والمسائل المتنوعة';
   if (q.group) return skillName(q);
   if (q.skill === 9) return 'التسريبات';
+  if (q.skill === 10) return 'الهندسة';
+  if (q.skill === 11) return 'تفسير البيانات';
   if (
     (q.diagram && (q.diagram.type === 'triangle' || q.diagram.type === 'rect')) ||
     /مثلث|مربع|مستطيل|مساحة|محيط|زاوية|دائرة|مكعب/.test(q.q)
@@ -566,7 +641,7 @@ function renderDiagram(d) {
 
 function skillsHtml() {
   return `<div class="list">
-    ${SKILLS.filter((sk) => sk.id !== GROUP_SKILL).map((sk) => {
+    ${SKILLS.filter((sk) => sk.id !== GROUP_SKILL && bySkill(sk.id).length).map((sk) => {
       const q = bySkill(sk.id);
       const d = q.filter((x) => x.id in done);
       const g = d.filter((x) => done[x.id] === 1).length;
@@ -659,8 +734,9 @@ function dash() {
     <div class="tiles">
       <button onclick="resume()"><b>${Object.keys(done).length ? 'كمّل تدريبك' : 'ابدأ التدريب'}</b><small>من آخر نقطة</small></button>
       <button onclick="startExam('challenge')"><b>تحدي ٥ دقائق</b><small>${challengeDone ? 'خلّصته اليوم' : '٥ أسئلة'}</small></button>
+      <button onclick="speedDrill()"><b>مدرب السرعة</b><small>٦٠ ثانية للسؤال</small></button>
       <button onclick="streakGame()"><b>تحدي السلسلة</b><small>أفضل رقم: ${ar(load('qdbest', 0))}</small></button>
-      <button onclick="start(getDailyLeaks())"><b>تسريبات اليوم</b><small>${ar(leaksCount)} أسئلة</small></button>
+      ${getDailyLeaks().length ? `<button onclick="start(getDailyLeaks())"><b>تسريبات اليوم</b><small>${ar(leaksCount)} أسئلة</small></button>` : ''}
     </div>
     ${puzzleHtml()}
 
@@ -800,7 +876,7 @@ function study(sub) {
   show(`
     <div class="seg-tabs">
       <button class="${studyTab === 'skills' ? 'on' : ''}" onclick="study('skills')">المهارات</button>
-      <button class="${studyTab === 'leaks' ? 'on' : ''}" onclick="study('leaks')">التسريبات</button>
+      ${getDailyLeaks().length ? `<button class="${studyTab === 'leaks' ? 'on' : ''}" onclick="study('leaks')">التسريبات</button>` : ''}
       <button class="${studyTab === 'laws' ? 'on' : ''}" onclick="study('laws')">القوانين</button>
       <button class="${studyTab === 'mistakes' ? 'on' : ''}" onclick="study('mistakes')">أخطائي</button>
     </div>
@@ -1118,7 +1194,7 @@ function ask() {
     </div>
     ${!quiet && step && !reveal ? `<div class="box hint fade-in"><b>تلميح:</b> ${sk.tip}</div>` : ''}
     ${reveal ? mascotReaction(p === q.ans) : ''}
-    ${reveal ? `<div class="box hint fade-in"><b>${p === q.ans ? 'إجابة صحيحة' : p < 0 ? 'هذا هو الحل' : 'إجابة خاطئة'}</b><br>الحل: ${formatMath(q.exp)}</div>` : ''}
+    ${reveal ? `<div class="box hint fade-in"><b>${p === q.ans ? 'إجابة صحيحة' : p < 0 ? 'هذا هو الحل' : 'إجابة خاطئة'}</b><br>${solutionHtml(q)}</div>` : ''}
     ${scratchOpen ? `<div class="scratch-wrap fade-in">
       <div class="scratch-tools">
         <div class="scratch-group">
@@ -1399,6 +1475,7 @@ function handleSectionOrReport() {
 }
 
 function quit() {
+  if (list[idx] && idx < list.length - 1) sendEvent('quit', list[idx]);
   stop();
   if (inside) open_('dash');
   else location.hash = 'home';
@@ -1523,6 +1600,13 @@ function report() {
       </div>
     </div>` : ''}
 
+    ${retryIds.length ? `<div class="box hint">
+      <h3>خلاصة الاختبار</h3>
+      ${levels.length && levels[0][1].ok < levels[0][1].n ? `<p>أضعف مهارة: <b>${levels[0][0]}</b></p>` : ''}
+      ${res.some((r) => r.sec > 60) ? `<p>أسئلة أخدت وقت طويل: ${res.map((r, n) => (r.sec > 60 ? `سؤال ${ar(n + 1)} (${ar(r.sec)} ث)` : '')).filter(Boolean).join('، ')}</p>` : ''}
+      <button class="main" onclick="start(${JSON.stringify(retryIds).replace(/"/g, "'")})">اتدرب على دول (${ar(retryIds.length)})</button>
+    </div>` : ''}
+
     ${levelHtml}
 
     <div class="box">
@@ -1570,7 +1654,7 @@ function report() {
         ${renderDiagram(r.q.diagram)}
         <div class="narrow">
           ${renderOpts(r.q, r.p, true, false)}
-          <div>الحل: ${formatMath(r.q.exp)}</div>
+          <div>${solutionHtml(r.q)}</div>
         </div>
       </details>`
       )
@@ -1753,6 +1837,7 @@ function importBackup(input) {
       if (data.examDay !== undefined) { examDay = data.examDay; put('qdexam', examDay); }
       if (data.mine) { mine = data.mine; put('qdmine', mine); }
       if (data.times) { times = data.times; put('qdtime', times); }
+      purgeRemoved();
       if (data.examHistory) { examHistory = data.examHistory; put('qdhistory', examHistory); }
       if (data.mistakeCounts) { mistakeCounts = data.mistakeCounts; put('qd_mcounts', mistakeCounts); }
       if (data.user) { user = data.user; put('qduser', user); }
@@ -1767,15 +1852,7 @@ function importBackup(input) {
 
 function getDailyLeaks() {
   const customLeaks = mine.filter((q) => q.isLeak || q.addedDate === today()).map((q) => q.id);
-  const dStr = today();
-  let seed = 0;
-  for (let k = 0; k < dStr.length; k++) seed = (seed * 31 + dStr.charCodeAt(k)) >>> 0;
-  const baseIds = BASE_QUESTIONS.filter((q) => q.skill === 9).map((q) => q.id);
-  const daily = [];
-  for (let k = 0; k < Math.min(8, baseIds.length); k++) {
-    daily.push(baseIds[(seed + k * 11) % baseIds.length]);
-  }
-  return [...new Set([...customLeaks, ...daily])];
+  return [...new Set(customLeaks)];
 }
 
 function profile() {
@@ -1814,6 +1891,8 @@ function profile() {
           .join('')}
       </svg>
     </div>
+
+    ${syncHtml()}
 
     <div class="box">
       <h3>الإعدادات</h3>
@@ -2148,7 +2227,7 @@ function streakDraw(p) {
     <div class="row"><b>السلسلة: ${ar(run)}</b><small>أفضل رقم لك: ${ar(load('qdbest', 0))}</small></div>
     <div class="box q-card">${formatQuestionHtml(runQ.q)}</div>
     <div class="opts">${runQ.opts.map((o, n) => `<button class="opt ${answered ? (n === runQ.ans ? 'ok' : n === p ? 'no' : '') : ''}" ${answered ? 'disabled' : `onclick="streakPick(${n})"`}><b>${LETTERS[n]}</b><span>${formatMath(o)}</span></button>`).join('')}</div>
-    ${answered && p !== runQ.ans ? `<div class="box hint">الحل: ${formatMath(runQ.exp)}</div><button class="main" onclick="streakEnd()">شوف نتيجتك</button>` : ''}
+    ${answered && p !== runQ.ans ? `<div class="box hint">${solutionHtml(runQ)}</div><button class="main" onclick="streakEnd()">شوف نتيجتك</button>` : ''}
     <button onclick="open_('dash')">خروج</button>
   </div>`);
 }
