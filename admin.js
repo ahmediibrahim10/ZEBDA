@@ -202,20 +202,21 @@ async function setExactDate(id) {
 }
 
 async function deleteAccount(id, email) {
-  if (!confirm(`تحذير: سيتم حذف الحساب (${email}) وجميع بياناته نهائيًا من الموقع. هل أنت متأكد؟`)) return;
-  const { error } = await sb.rpc('delete_user_account', { target_id: id });
-  if (error) {
-    console.error('delete_user_account error:', error);
-    const msg = error.message && error.message.includes('delete_user_account')
-      ? 'يرجى تشغيل ملف admin_delete_user.sql في Supabase SQL Editor أولًا.'
-      : 'تعذر حذف الحساب: ' + (error.message || 'خطأ غير معروف');
+  if (!confirm(`تحذير نهائي: سيتم حذف حساب (${email}) من تسجيل الدخول وقاعدة البيانات، مع جميع بياناته المرتبطة. لا يمكن التراجع. هل أنت متأكد؟`)) return;
+  say(`جارٍ حذف الحساب (${email}) من نظام تسجيل الدخول وقاعدة البيانات...`);
+  const { data, error } = await sb.rpc('delete_user_account', { target_id: id });
+  if (error || data !== true) {
+    console.error('delete_user_account error:', error || 'RPC did not confirm deletion');
+    const msg = error && (error.code === '42883' || /function .*delete_user_account.*does not exist/i.test(error.message || ''))
+      ? 'وظيفة الحذف غير مثبتة. شغّل ملف admin_delete_user.sql في Supabase SQL Editor ثم أعد المحاولة.'
+      : 'لم يتم تأكيد حذف الحساب بالكامل: ' + (error?.message || 'الوظيفة لم تؤكد حذف مستخدم Auth. لم يتم عرض العملية كنجاح.');
     say(msg);
     toast(msg);
     return;
   }
-  say(`تم حذف الحساب (${email}) نهائيًا.`);
+  say(`تم حذف الحساب (${email}) بالكامل من تسجيل الدخول وقاعدة البيانات.`);
   toast('تم حذف الحساب نهائيًا.');
-  students();
+  await students();
 }
 
 async function toggleRole(id, currentRole) {

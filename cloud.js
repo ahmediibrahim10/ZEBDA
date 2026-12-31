@@ -184,7 +184,10 @@ async function authSubmit() {
   const { data, error } = signupMode
     ? await sb.auth.signUp({ email, password, options: { data: { name } } })
     : await sb.auth.signInWithPassword({ email, password });
-  if (error) return toast(signupMode ? 'تعذر إنشاء الحساب. ربما الإيميل مسجل.' : 'الإيميل أو كلمة السر غير صحيحة.');
+  if (error) {
+  console.error('Auth error:', error);
+  return toast('خطأ التسجيل: ' + error.message);
+}
   if (!data.session) return toast('أكّد بريدك ثم سجّل الدخول.');
   location.hash = 'app';
   location.reload();
