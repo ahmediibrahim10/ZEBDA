@@ -21,18 +21,22 @@ async function students(search = '') {
   else if (q) req = req.ilike(q.includes('@') ? 'email' : 'name', `%${q}%`);
   const { data, count, error } = await req;
   if (error) return say(error.message);
-  const prog = await sb.from('user_progress').select('user_id,data,updated').in('user_id', data.map((u) => u.id));
+  const list = data || [];
+  const prog = list.length ? await sb.from('user_progress').select('user_id,data,updated').in('user_id', list.map((u) => u.id)) : { data: [] };
   const by = Object.fromEntries((prog.data || []).map((p) => [p.user_id, p]));
   const info = (id) => {
+    const row = by[id];
     let v = [];
     try {
-      v = Object.values(JSON.parse(by[id].data.qd2 || '{}'));
+      const raw = row?.data?.qd2;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw || {});
+      v = Object.values(parsed || {});
     } catch (e) {}
     const ok = v.filter((x) => x === 1).length;
-    return [v.length, v.length ? Math.round((100 * ok) / v.length) + '%' : '—', by[id] ? by[id].updated.slice(0, 10) : '—'];
+    return [v.length, v.length ? Math.round((100 * ok) / v.length) + '%' : '—', row?.updated ? String(row.updated).slice(0, 10) : '—'];
   };
   $('view').innerHTML = `<p>عدد الحسابات: ${count}</p><input id="s" placeholder="بحث: ZB-1001 أو اسم أو إيميل" onchange="students(this.value)">` +
-    table(['الرقم', 'الاسم', 'الإيميل', 'محلول', 'الدقة', 'آخر نشاط', 'مشترك حتى', 'تفعيل'], data.map((u) => [
+    table(['الرقم', 'الاسم', 'الإيميل', 'محلول', 'الدقة', 'آخر نشاط', 'مشترك حتى', 'تفعيل'], list.map((u) => [
       'ZB-' + u.student_no, esc(u.name || '—'), esc(u.email), ...info(u.id), esc(u.paid_until || '—'),
       `<button onclick="grant('${u.id}',30)">+شهر</button> <button onclick="grant('${u.id}',0)">إلغاء</button>`]));
 }
