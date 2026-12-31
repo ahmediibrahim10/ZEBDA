@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zubda-v20';
+const CACHE_NAME = 'zubda-v21';
 const ASSETS = [
   './',
   './index.html',

@@ -512,6 +512,7 @@ function show(html, pg) {
   if (inside) {
     const title = (APP_NAV.find(([f]) => f === tab) || [, 'الرئيسية'])[1];
     const streak = getStreak();
+    const adminOn = typeof isAdmin === 'function' && isAdmin();
     $.innerHTML = `
       <div class="shell">
         <nav class="side">
@@ -521,6 +522,7 @@ function show(html, pg) {
           </div>
           ${APP_NAV.map(([f, n]) => `<button class="${f === tab ? 'on' : ''}" onclick="open_('${f}')">${svgIcon(f)}<span>${n}</span></button>`).join('')}
           <div class="side-foot">
+            ${adminOn ? `<button class="admin-entry" onclick="location.href='admin.html'">لوحة الإدارة</button>` : ''}
             <button class="theme-btn" onclick="toggleTheme()">${themeLabel()}</button>
             <button onclick="location.hash='home'">الخروج للرئيسية</button>
           </div>
@@ -529,6 +531,7 @@ function show(html, pg) {
           <div class="app-topbar">
             <h2>${MARK}<span>${title}</span></h2>
             <div class="row">
+              ${adminOn ? `<button class="chip on admin-entry" onclick="location.href='admin.html'">لوحة الإدارة</button>` : ''}
               ${streak > 0 ? `<span class="badge easy">سلسلة ${ar(streak)} يوم</span>` : ''}
               <button class="theme-btn" onclick="toggleTheme()">${themeLabel()}</button>
             </div>
@@ -756,9 +759,10 @@ function study(sub) {
   if (studyTab === 'laws') {
     bodyHtml = lawsHtml();
   } else if (studyTab === 'skills') {
+    const activeSkillsCount = SKILLS.filter((sk) => sk.id !== GROUP_SKILL && bySkill(sk.id).length).length;
     bodyHtml = `
       <div class="row">
-        <h3>المهارات (${ar(SKILLS.length)})</h3>
+        <h3>المهارات (${ar(activeSkillsCount)})</h3>
         <div class="filters">
           ${[
             ['all', 'الكل'],

@@ -1,29 +1,113 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const say = (t) => ($('msg').textContent = t);
-const table = (head, rows) => `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const ar = (n) => Number(n).toLocaleString('ar-EG', { useGrouping: false });
+const todayStr = () => new Date().toISOString().slice(0, 10);
 
-async function start() {
-  if (!sb) return say('املأ config.js أولًا.');
-  const { data } = await sb.auth.getSession();
-  if (!data.session) return say('سجّل الدخول من إعدادات الموقع ثم ارجع هنا.');
-  const me = await sb.from('profiles').select('role').eq('id', data.session.user.id).single();
-  if (me.data?.role !== 'admin') return say('هذا الحساب ليس أدمن.');
-  $('nav').hidden = false;
-  students();
+let myUserId = null;
+let activeTab = 'students';
+let studentFilter = 'all';
+let studentSearch = '';
+let qSearch = '';
+
+// مزامنة المظهر مع إعدادات التطبيق
+function applyAdminTheme() {
+  const t = localStorage.getItem('qdtheme');
+  const root = document.documentElement;
+  if (t === 'dark' || t === 'light') root.setAttribute('data-theme', t);
+  else root.removeAttribute('data-theme');
+  const btn = $('theme-btn');
+  if (btn) {
+    const isDark = t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    btn.textContent = isDark ? 'الوضع الفاتح' : 'الوضع الداكن';
+  }
+}
+function toggleAdminTheme() {
+  const t = localStorage.getItem('qdtheme');
+  const isDark = t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  localStorage.setItem('qdtheme', isDark ? 'light' : 'dark');
+  applyAdminTheme();
+}
+applyAdminTheme();
+
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
 }
 
-async function students(search = '') {
-  let req = sb.from('profiles').select('*', { count: 'exact' }).order('student_no', { ascending: false }).limit(100);
-  const q = search.trim();
+const table = (head, rows) =>
+  `<div class="admin-table-wrap"><table class="admin-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows
+    .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`)
+    .join('')}</tbody></table></div>`;
+
+function openTab(name) {
+  activeTab = name;
+  ['students', 'questions', 'stats'].forEach((t) => {
+    const b = $('tab-' + t);
+    if (b) b.classList.toggle('on', t === name);
+  });
+  if (name === 'students') students();
+  else if (name === 'questions') questions();
+  else stats();
+}
+
+async function start() {
+  if (!sb) return say('إعدادات config.js غير مكتملة.');
+  const { data } = await sb.auth.getSession();
+  if (!data.session) {
+    say('يجب تسجيل الدخول أولًا بحساب الأدمن.');
+    $('view').innerHTML = `<div class="box narrow"><h3>غير مسجل</h3><p>سجّل الدخول من التطبيق بحساب الإدارة ثم عد إلى هذه الصفحة.</p><a class="btn main" href="index.html#login">تسجيل الدخول</a></div>`;
+    return;
+  }
+  myUserId = data.session.user.id;
+  const me = await sb.from('profiles').select('role,name,email').eq('id', myUserId).single();
+  if (me.data?.role !== 'admin') {
+    say('هذا الحساب لا يملك صلاحية الإدارة.');
+    $('view').innerHTML = `<div class="box narrow"><h3>وصول مرفوض</h3><p>هذه اللوحة مخصصة لحسابات الإدارة فقط.</p><a class="btn main" href="index.html#app">العودة للتطبيق</a></div>`;
+    return;
+  }
+  say(`مرحبًا ${me.data.name || me.data.email} · صلاحية الإدارة مفعّلة`);
+  $('nav').hidden = false;
+  openTab('students');
+}
+
+async function students() {
+  let req = sb.from('profiles').select('*', { count: 'exact' }).order('student_no', { ascending: false }).limit(200);
+  const q = studentSearch.trim();
   const no = q.match(/^(?:zb-?)?(\d+)$/i);
   if (no) req = req.eq('student_no', no[1]);
   else if (q) req = req.ilike(q.includes('@') ? 'email' : 'name', `%${q}%`);
-  const { data, count, error } = await req;
-  if (error) return say(error.message);
-  const list = data || [];
-  const prog = list.length ? await sb.from('user_progress').select('user_id,data,updated').in('user_id', list.map((u) => u.id)) : { data: [] };
+
+  const [{ data, count, error }, qStats] = await Promise.all([
+    req,
+    sb.from('questions').select('id,premium')
+  ]);
+  if (error) return toast(error.message);
+
+  const allRows = data || [];
+  const today = todayStr();
+  const activeSubs = allRows.filter((u) => u.paid_until && u.paid_until >= today).length;
+  const adminCount = allRows.filter((u) => u.role === 'admin').length;
+  const cloudQs = qStats.data || [];
+  const paidQs = cloudQs.filter((x) => x.premium).length;
+
+  const filtered = allRows.filter((u) => {
+    const isPaid = u.paid_until && u.paid_until >= today;
+    if (studentFilter === 'paid') return isPaid;
+    if (studentFilter === 'free') return !isPaid && u.role !== 'admin';
+    if (studentFilter === 'admin') return u.role === 'admin';
+    return true;
+  });
+
+  const prog = filtered.length
+    ? await sb.from('user_progress').select('user_id,data,updated').in('user_id', filtered.map((u) => u.id))
+    : { data: [] };
   const by = Object.fromEntries((prog.data || []).map((p) => [p.user_id, p]));
+
   const info = (id) => {
     const row = by[id];
     let v = [];
@@ -33,15 +117,64 @@ async function students(search = '') {
       v = Object.values(parsed || {});
     } catch (e) {}
     const ok = v.filter((x) => x === 1).length;
-    return [v.length, v.length ? Math.round((100 * ok) / v.length) + '%' : '—', row?.updated ? String(row.updated).slice(0, 10) : '—'];
+    return [ar(v.length), v.length ? ar(Math.round((100 * ok) / v.length)) + '٪' : '—', row?.updated ? String(row.updated).slice(0, 10) : '—'];
   };
-  $('view').innerHTML = `<p>عدد الحسابات: ${count}</p><input id="s" placeholder="بحث: ZB-1001 أو اسم أو إيميل" onchange="students(this.value)">` +
-    table(['الرقم', 'الاسم', 'الإيميل', 'محلول', 'الدقة', 'آخر نشاط', 'مشترك حتى', 'تفعيل'], list.map((u) => [
-      'ZB-' + u.student_no, esc(u.name || '—'), esc(u.email), ...info(u.id), esc(u.paid_until || '—'),
-      `<button onclick="grant('${u.id}',30)">+شهر</button> <button onclick="grant('${u.id}',0)">إلغاء</button>`]));
+
+  const statusBadge = (u) => {
+    if (u.role === 'admin') return '<span class="badge easy">أدمن</span>';
+    if (u.paid_until && u.paid_until >= today) return `<span class="badge easy">نشط حتى ${esc(u.paid_until)}</span>`;
+    if (u.paid_until) return `<span class="badge hard">منتهي (${esc(u.paid_until)})</span>`;
+    return '<span class="badge">مجاني</span>';
+  };
+
+  $('view').innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card"><b>${ar(count || allRows.length)}</b><small>إجمالي الحسابات</small></div>
+      <div class="stat-card"><b>${ar(activeSubs)}</b><small>مشترك نشط</small></div>
+      <div class="stat-card"><b>${ar(adminCount)}</b><small>حسابات الإدارة</small></div>
+      <div class="stat-card"><b>${ar(cloudQs.length)}</b><small>أسئلة السحابة (${ar(paidQs)} مدفوع)</small></div>
+    </div>
+
+    <div class="box">
+      <div class="row" style="margin-bottom:10px">
+        <input id="s-search" style="flex:1;min-width:220px" placeholder="بحث: ZB-1001 أو الاسم أو البريد" value="${esc(studentSearch)}" onchange="studentSearch=this.value;students()">
+        <div class="filters">
+          ${[
+            ['all', 'الكل'],
+            ['paid', 'مشترك نشط'],
+            ['free', 'مجاني / منتهي'],
+            ['admin', 'الأدمن']
+          ]
+            .map(([k, lbl]) => `<button class="chip ${studentFilter === k ? 'on' : ''}" onclick="studentFilter='${k}';students()">${lbl}</button>`)
+            .join('')}
+        </div>
+      </div>
+      ${
+        filtered.length
+          ? table(
+              ['الرقم', 'الاسم والبريد', 'محلول', 'الدقة', 'آخر نشاط', 'الخطة', 'إدارة الاشتراك والصلاحية'],
+              filtered.map((u) => [
+                '<b dir="ltr">ZB-' + (u.student_no || '—') + '</b>',
+                `<b>${esc(u.name || '—')}</b><br><small dir="ltr">${esc(u.email)}</small>`,
+                ...info(u.id),
+                statusBadge(u),
+                `<div class="admin-actions">
+                  <button onclick="grant('${u.id}',7)">+٧ أيام</button>
+                  <button class="main" onclick="grant('${u.id}',30)">+شهر</button>
+                  <button onclick="grant('${u.id}',90)">+٣ أشهر</button>
+                  <button onclick="grant('${u.id}',365)">+سنة</button>
+                  <button onclick="grant('${u.id}',0)">إلغاء</button>
+                  ${u.id !== myUserId ? `<button onclick="toggleRole('${u.id}','${u.role}')">${u.role === 'admin' ? 'تحويل لطالب' : 'ترقية لأدمن'}</button>` : ''}
+                </div>`
+              ])
+            )
+          : '<p style="margin:8px 0"><small>لا توجد نتائج مطابقة.</small></p>'
+      }
+    </div>`;
 }
+
 async function grant(id, days) {
-  if (!confirm(days ? 'تفعيل ٣٠ يومًا؟' : 'إلغاء الاشتراك؟')) return;
+  if (!confirm(days ? `تفعيل الاشتراك لمدة ${days} يومًا؟` : 'إلغاء الاشتراك لهذا الحساب؟')) return;
   let paid_until = null;
   if (days) {
     const { data } = await sb.from('profiles').select('paid_until').eq('id', id).single();
@@ -49,45 +182,183 @@ async function grant(id, days) {
     paid_until = new Date(from + days * 864e5).toISOString().slice(0, 10);
   }
   const { error } = await sb.from('profiles').update({ paid_until }).eq('id', id);
-  say(error ? error.message : 'تم.');
+  toast(error ? error.message : days ? `تم التفعيل حتى ${paid_until}` : 'تم إلغاء الاشتراك.');
+  students();
+}
+
+async function toggleRole(id, currentRole) {
+  const nextRole = currentRole === 'admin' ? 'student' : 'admin';
+  if (!confirm(nextRole === 'admin' ? 'ترقية هذا الحساب لصلاحية الأدمن؟' : 'إزالة صلاحية الأدمن عن هذا الحساب؟')) return;
+  const { error } = await sb.from('profiles').update({ role: nextRole }).eq('id', id);
+  toast(error ? error.message : 'تم تحديث الصلاحية.');
   students();
 }
 
 async function questions() {
-  const { data, error } = await sb.from('questions').select('*').order('id', { ascending: false }).limit(100);
-  if (error) return say(error.message);
-  $('view').innerHTML = `<p>إضافة أسئلة (JSON): [[رقم المهارة, "السؤال", "أ|ب|ج|د", رقم الإجابة من 0, "الشرح", "easy"], ...]</p>
-    <textarea id="json" dir="ltr"></textarea>
-    <label><input type="checkbox" id="premium" checked> للمشتركين فقط</label> <button onclick="addQuestions()">إضافة</button>` +
-    table(['السؤال', 'النوع', ''], data.map((q) => [esc(q.q), q.premium ? 'مدفوع' : 'مجاني', `<button onclick="removeQuestion(${q.id})">حذف</button>`]));
+  const { data, error } = await sb.from('questions').select('*').order('id', { ascending: false }).limit(200);
+  if (error) return toast(error.message);
+  const all = data || [];
+  const filtered = qSearch.trim() ? all.filter((q) => q.q.includes(qSearch.trim())) : all;
+
+  $('view').innerHTML = `
+    <div class="box">
+      <h3>إضافة سؤال جديد</h3>
+      <div class="admin-form-grid" style="margin-top:10px">
+        <label>المهارة
+          <select id="q-skill">${SKILLS.map((sk) => `<option value="${sk.id}">${sk.name}</option>`).join('')}</select>
+        </label>
+        <label>الصعوبة
+          <select id="q-diff"><option value="easy">سهل</option><option value="medium" selected>متوسط</option><option value="hard">صعب</option></select>
+        </label>
+        <label>الإجابة الصحيحة
+          <select id="q-ans"><option value="0">أ</option><option value="1">ب</option><option value="2">ج</option><option value="3">د</option></select>
+        </label>
+      </div>
+      <label style="display:block;margin-top:8px">نص السؤال
+        <textarea id="q-text" placeholder="اكتب نص السؤال هنا..."></textarea>
+      </label>
+      <div class="admin-form-grid" style="margin-top:8px">
+        <input id="q-o0" placeholder="الاختيار أ">
+        <input id="q-o1" placeholder="الاختيار ب">
+        <input id="q-o2" placeholder="الاختيار ج">
+        <input id="q-o3" placeholder="الاختيار د">
+      </div>
+      <label style="display:block;margin-top:8px">الشرح المختصر
+        <input id="q-exp" placeholder="طريقة الحل باختصار">
+      </label>
+      <div class="row" style="margin-top:10px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="q-prem" checked style="width:auto;min-height:auto"> للمشتركين فقط (مدفوع)
+        </label>
+        <button class="main" onclick="addSingleQuestion()">نشر السؤال في السحابة</button>
+      </div>
+    </div>
+
+    <details class="box">
+      <summary style="cursor:pointer;font-weight:700">استيراد جماعي (JSON)</summary>
+      <p style="margin:8px 0"><small>الصيغة: [[رقم المهارة, "السؤال", "أ|ب|ج|د", رقم الإجابة من 0, "الشرح", "easy"], ...]</small></p>
+      <textarea id="json" dir="ltr" placeholder='[[6, "ما نصف ٢٠؟", "٥|١٠|١٥|٢٠", 1, "٢٠ ÷ ٢ = ١٠", "easy"]]'></textarea>
+      <div class="row" style="margin-top:8px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="premium" checked style="width:auto;min-height:auto"> للمشتركين فقط
+        </label>
+        <button class="main" onclick="addQuestions()">استيراد الأسئلة</button>
+      </div>
+    </details>
+
+    <div class="box">
+      <div class="row" style="margin-bottom:10px">
+        <h3>الأسئلة السحابية (${ar(filtered.length)})</h3>
+        <input style="max-width:260px" placeholder="بحث في نص السؤال..." value="${esc(qSearch)}" onchange="qSearch=this.value;questions()">
+      </div>
+      ${
+        filtered.length
+          ? table(
+              ['المهارة', 'السؤال', 'النوع', 'إجراءات'],
+              filtered.map((q) => [
+                `<small>${esc((SKILLS[q.skill] || {}).name || q.skill)}</small>`,
+                esc(q.q),
+                q.premium ? '<span class="badge medium">مدفوع</span>' : '<span class="badge easy">مجاني</span>',
+                `<div class="admin-actions">
+                  <button onclick="toggleQuestionPremium(${q.id},${!q.premium})">${q.premium ? 'جعله مجاني' : 'جعله مدفوع'}</button>
+                  <button onclick="removeQuestion(${q.id})">حذف</button>
+                </div>`
+              ])
+            )
+          : '<p><small>لا توجد أسئلة سحابية بعد.</small></p>'
+      }
+    </div>`;
 }
-async function addQuestions() {
-  try {
-    const rows = JSON.parse($('json').value).map(([skill, q, opts, ans, exp, diff]) =>
-      ({ skill, q, opts: opts.split('|'), ans, exp, diff: diff || 'medium', premium: $('premium').checked }));
-    const { error } = await sb.from('questions').insert(rows);
-    if (error) return say(error.message);
-    say(`تمت إضافة ${rows.length}`);
-    questions();
-  } catch (e) {
-    say('صيغة JSON غير صحيحة.');
-  }
-}
-async function removeQuestion(id) {
-  if (!confirm('حذف السؤال؟')) return;
-  const { error } = await sb.from('questions').delete().eq('id', id);
-  say(error ? error.message : 'تم الحذف.');
+
+async function addSingleQuestion() {
+  const q = $('q-text').value.trim();
+  const opts = [0, 1, 2, 3].map((i) => $('q-o' + i).value.trim());
+  const exp = $('q-exp').value.trim();
+  if (!q || opts.some((x) => !x)) return toast('املأ نص السؤال وجميع الاختيارات الأربعة.');
+  const row = {
+    skill: +$('q-skill').value,
+    q,
+    opts,
+    ans: +$('q-ans').value,
+    exp,
+    diff: $('q-diff').value,
+    premium: $('q-prem').checked
+  };
+  const { error } = await sb.from('questions').insert([row]);
+  if (error) return toast(error.message);
+  toast('تم نشر السؤال بنجاح.');
   questions();
 }
 
+async function toggleQuestionPremium(id, nextPrem) {
+  const { error } = await sb.from('questions').update({ premium: nextPrem }).eq('id', id);
+  toast(error ? error.message : 'تم تحديث حالة السؤال.');
+  questions();
+}
+
+async function addQuestions() {
+  try {
+    const rows = JSON.parse($('json').value).map(([skill, q, opts, ans, exp, diff]) => ({
+      skill,
+      q,
+      opts: Array.isArray(opts) ? opts : String(opts).split('|'),
+      ans,
+      exp: exp || '',
+      diff: diff || 'medium',
+      premium: $('premium').checked
+    }));
+    const { error } = await sb.from('questions').insert(rows);
+    if (error) return toast(error.message);
+    toast(`تمت إضافة ${ar(rows.length)} سؤالًا.`);
+    questions();
+  } catch (e) {
+    toast('صيغة JSON غير صحيحة.');
+  }
+}
+
+async function removeQuestion(id) {
+  if (!confirm('حذف هذا السؤال نهائيًا؟')) return;
+  const { error } = await sb.from('questions').delete().eq('id', id);
+  toast(error ? error.message : 'تم الحذف.');
+  questions();
+}
+
+function qLabel(qid) {
+  const local = BASE_QUESTIONS.find((x) => x.id === qid);
+  if (local) return `${esc(qid)} — <small>${esc(local.q.slice(0, 60))}...</small>`;
+  return esc(qid);
+}
+
 async function stats() {
-  const views = [['returning_students', 'الرجوع أسبوعيًا'], ['hardest_questions', 'أكثر الأسئلة غلطًا'], ['quit_points', 'نقاط الخروج']];
+  const views = [
+    ['returning_students', 'الرجوع أسبوعيًا', ['الأسبوع', 'الأجهزة', 'عادوا لاحقًا']],
+    ['hardest_questions', 'أكثر الأسئلة غلطًا (١٠ محاولات فأكثر)', ['السؤال', 'المحاولات', 'نسبة الخطأ']],
+    ['quit_points', 'أكثر الأسئلة خروجًا عندها', ['السؤال', 'مرات الخروج']]
+  ];
   let html = '';
-  for (const [view, title] of views) {
+  for (const [view, title, cols] of views) {
     const { data, error } = await sb.from(view).select('*').limit(20);
-    if (error) return say(error.message);
-    html += `<h3>${title}</h3>` + (data.length ? table(Object.keys(data[0]), data.map((r) => Object.values(r).map(esc))) : '<p>لا بيانات بعد.</p>');
+    if (error) return toast(error.message);
+    html += `<div class="box"><h3>${title}</h3>`;
+    if (data && data.length) {
+      html += table(
+        cols,
+        data.map((r) => {
+          const vals = Object.entries(r).map(([k, v]) => {
+            if (k === 'qid') return qLabel(v);
+            if (k === 'week') return esc(String(v).slice(0, 10));
+            if (k === 'wrong_pct') return ar(v) + '٪';
+            return ar(v);
+          });
+          return vals;
+        })
+      );
+    } else {
+      html += '<p style="margin:6px 0 0"><small>لا توجد بيانات كافية بعد.</small></p>';
+    }
+    html += '</div>';
   }
   $('view').innerHTML = html;
 }
+
 start();
