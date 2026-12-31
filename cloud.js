@@ -64,11 +64,30 @@ function updatePassMeter(pw) {
   txt.textContent = 'قوة كلمة المرور: ' + (sc >= 75 ? 'قوية' : sc >= 45 ? 'متوسطة' : 'ضعيفة');
 }
 
+// تبديل التبويب بدون مسح ما كتبه المستخدم
+function setAuthMode(mode) {
+  const ids = ['a-name', 'a-email', 'a-pass'];
+  const values = ids.map((id) => document.getElementById(id)?.value);
+  signupMode = mode;
+  route();
+  ids.forEach((id, i) => {
+    const el = document.getElementById(id);
+    if (el && values[i]) el.value = values[i];
+  });
+  updatePassMeter(document.getElementById('a-pass')?.value || '');
+}
+
+function toggleAuthPass(btn) {
+  showAuthPass = !showAuthPass;
+  document.getElementById('a-pass').type = showAuthPass ? 'text' : 'password';
+  btn.textContent = showAuthPass ? 'إخفاء' : 'إظهار';
+}
+
 function authPage() {
   return `<form class="box narrow auth-card" onsubmit="event.preventDefault();authSubmit()">
     <div class="auth-tabs" role="tablist">
-      <button type="button" class="${!signupMode ? 'on' : ''}" onclick="signupMode=false;route()">تسجيل الدخول</button>
-      <button type="button" class="${signupMode ? 'on' : ''}" onclick="signupMode=true;route()">إنشاء حساب جديد</button>
+      <button type="button" class="${!signupMode ? 'on' : ''}" onclick="setAuthMode(false)">تسجيل الدخول</button>
+      <button type="button" class="${signupMode ? 'on' : ''}" onclick="setAuthMode(true)">إنشاء حساب جديد</button>
     </div>
     ${signupMode ? `<div class="auth-field"><label for="a-name">الاسم</label><input id="a-name" placeholder="مثال: أحمد محمد" autocomplete="name" required></div>` : ''}
     <div class="auth-field">
@@ -79,7 +98,7 @@ function authPage() {
       <label for="a-pass">كلمة السر</label>
       <div class="auth-pass">
         <input id="a-pass" type="${showAuthPass ? 'text' : 'password'}" dir="ltr" placeholder="٦ أحرف على الأقل" autocomplete="${signupMode ? 'new-password' : 'current-password'}" minlength="6" required ${signupMode ? 'oninput="updatePassMeter(this.value)"' : ''}>
-        <button type="button" onclick="showAuthPass=!showAuthPass;route()">${showAuthPass ? 'إخفاء' : 'إظهار'}</button>
+        <button type="button" onclick="toggleAuthPass(this)">${showAuthPass ? 'إخفاء' : 'إظهار'}</button>
       </div>
       ${signupMode ? `<div class="auth-meter"><i id="auth-meter-bar"></i></div><small id="auth-meter-txt">قوة كلمة المرور: ضعيفة</small>` : ''}
     </div>
@@ -114,15 +133,8 @@ async function cloudInit() {
       return location.reload();
     }
     const p = await sb.from('profiles').select('*').eq('id', account_.id).maybeSingle();
-    if (!p.error && !p.data) {
-      await sb.auth.signOut();
-      clearLocal();
-      localStorage.removeItem('qduser');
-      account_ = null;
-      signedIn = false;
-      location.hash = 'login';
-      return location.reload();
-    }
+    // غياب صف profiles لا يعني أن الحساب محذوف (getUser تحقق من ذلك أعلاه)
+    if (!p.error && !p.data) console.warn('No profile row for user', account_.id);
     profile_ = p.data;
     if (profile_) {
       user = {
@@ -200,7 +212,11 @@ async function authSubmit() {
       const raw = String(error.message || '');
       const code = String(error.code || '');
       let message;
-      if (/already registered|already exists|user.*exists/i.test(raw) || /user_already_exists|email_exists|identity_already_exists/i.test(code)) {
+      if (/database error/i.test(raw)) {
+        message = 'تعذر حفظ بيانات الحساب في قاعدة البيانات. تواصل مع الإدارة.';
+      } else if (/invalid login credentials/i.test(raw)) {
+        message = 'الإيميل أو كلمة السر غير صحيحة.';
+      } else if (/already registered|already exists|user.*exists/i.test(raw) || /user_already_exists|email_exists|identity_already_exists/i.test(code)) {
         message = 'الإيميل ده مسجل بالفعل. جرّب تسجيل الدخول بدل إنشاء حساب جديد.';
       } else if (/weak password|password.*(short|characters|length)/i.test(raw) || /weak_password/i.test(code)) {
         message = 'كلمة السر ضعيفة. استخدم كلمة سر أطول من ٦ أحرف.';
@@ -216,14 +232,11 @@ async function authSubmit() {
       return toast(message);
     }
 
-    if (signupMode && data.user && !data.session) {
-      toast('تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم ارجع وسجّل الدخول.');
-      return;
-    }
     if (!data.session) {
-      toast('لم يتم إنشاء جلسة دخول. راجع بريدك الإلكتروني إذا طُلب منك التأكيد، ثم حاول تسجيل الدخول.');
-      return;
+      console.error('No session returned. Check that "Confirm email" is disabled in Supabase.');
+      return toast('تعذر فتح الحساب تلقائيًا. جرّب تسجيل الدخول، وإن استمرت المشكلة تواصل مع الإدارة.');
     }
+    signedIn = true; // حتى لا يعيدنا guard إلى صفحة الدخول قبل إعادة التحميل
     location.hash = 'app';
     location.reload();
   } catch (e) {
