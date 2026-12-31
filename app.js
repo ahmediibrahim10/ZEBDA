@@ -485,6 +485,25 @@ function show(html, pg) {
       </footer>`;
   }
   scrollTo(0, 0);
+  countUp();
+}
+
+// الأرقام تعد من صفر في بطاقات الإحصائيات
+function countUp() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('.stat-card b').forEach((el) => {
+    const text = el.textContent;
+    if (!/^[٠-٩]+[^٠-٩\/]*$/.test(text)) return;
+    const digits = text.match(/^[٠-٩]+/)[0];
+    const target = +[...digits].map((d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).join('');
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 700);
+      el.textContent = ar(Math.round(target * k)) + text.slice(digits.length);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 function stop() {
@@ -627,18 +646,7 @@ function dash() {
       <button class="main big" onclick="dailySession()">ابدأ جلسة اليوم</button>
     </section>
 
-    <div class="quick">
-      <button onclick="resume()"><b>${Object.keys(done).length ? 'كمّل تدريبك' : 'ابدأ التدريب'}</b><small>من آخر نقطة</small></button>
-      <button onclick="startExam('challenge')"><b>تحدي ٥ دقائق</b><small>${challengeDone ? 'خلّصته اليوم' : '٥ أسئلة'}</small></button>
-      <button onclick="start(getDailyLeaks())"><b>تسريبات اليوم</b><small>${ar(leaksCount)} أسئلة</small></button>
-    </div>
-
-    <div class="box row"><div><b>تحدي السلسلة</b><br><small>أفضل رقم لك: ${ar(load('qdbest', 0))}</small></div><button class="main" onclick="streakGame()">ابدأ</button></div>
-
-    ${puzzleHtml()}
-
-    ${journeyHtml()}
-
+    <h3 class="sec">الخطوة الجاية</h3>
     ${
       !placed
         ? `<div class="box row"><div><b>حدد مستواك في دقيقتين</b><br><small>سؤال من كل مهارة لنقترح عليك نقطة البداية الأنسب.</small></div><button onclick="placement()">ابدأ تحديد المستوى</button></div>`
@@ -646,6 +654,18 @@ function dash() {
         ? `<div class="box hint row"><div><b>ركّز هنا: ${topCat[0]}</b><br><small>هذا أكثر مجال فيه أخطاء مسجلة لديك (${ar(topCat[1])} أسئلة).</small></div><button class="main" onclick="start(${JSON.stringify(catIds[topCat[0]]).replace(/"/g, "'")})">تدرّب عليها الآن</button></div>`
         : `<div class="box row"><div><b>استمر في التقدم</b><br><small>تصفح المهارات واختر ما يناسبك.</small></div><button onclick="open_('study')">تصفح المهارات</button></div>`
     }
+
+    <h3 class="sec">تحديات</h3>
+    <div class="tiles">
+      <button onclick="resume()"><b>${Object.keys(done).length ? 'كمّل تدريبك' : 'ابدأ التدريب'}</b><small>من آخر نقطة</small></button>
+      <button onclick="startExam('challenge')"><b>تحدي ٥ دقائق</b><small>${challengeDone ? 'خلّصته اليوم' : '٥ أسئلة'}</small></button>
+      <button onclick="streakGame()"><b>تحدي السلسلة</b><small>أفضل رقم: ${ar(load('qdbest', 0))}</small></button>
+      <button onclick="start(getDailyLeaks())"><b>تسريبات اليوم</b><small>${ar(leaksCount)} أسئلة</small></button>
+    </div>
+    ${puzzleHtml()}
+
+    <h3 class="sec">تقدّمك</h3>
+    ${journeyHtml()}
   `);
 }
 
@@ -780,9 +800,9 @@ function study(sub) {
   show(`
     <div class="seg-tabs">
       <button class="${studyTab === 'skills' ? 'on' : ''}" onclick="study('skills')">المهارات</button>
-      <button class="${studyTab === 'leaks' ? 'on' : ''}" onclick="study('leaks')">تسريبات اليوم</button>
+      <button class="${studyTab === 'leaks' ? 'on' : ''}" onclick="study('leaks')">التسريبات</button>
       <button class="${studyTab === 'laws' ? 'on' : ''}" onclick="study('laws')">القوانين</button>
-      <button class="${studyTab === 'mistakes' ? 'on' : ''}" onclick="study('mistakes')">أخطائي والمميزة</button>
+      <button class="${studyTab === 'mistakes' ? 'on' : ''}" onclick="study('mistakes')">أخطائي</button>
     </div>
     ${bodyHtml}
   `);
@@ -1248,6 +1268,7 @@ function go(n) {
   scratchImg = null;
   if (end) saveExamState(false);
   ask();
+  document.querySelectorAll('.q-card, .opts').forEach((el) => el.classList.add('slide'));
   scrollTo(0, 0);
 }
 
@@ -1461,6 +1482,8 @@ function report() {
     examHistory = examHistory.slice(0, 20);
     put('qdhistory', examHistory);
   }
+
+  if (res.length && totalOk / res.length >= 0.6) setTimeout(butterBurst, 300);
 
   // تحليل تغيير الإجابة
   let chRightToWrong = 0;
