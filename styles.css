@@ -1219,3 +1219,54 @@ main h3 + .cols > .box { border-radius: 28px 10px 28px 10px; }
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
 }
+
+/* ===== المجتمع والليدر بورد والجروبات (YPT) ===== */
+.lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.lb-row:last-child { border-bottom: 0; }
+.lb-row.me {
+  background: rgba(244, 180, 26, 0.12);
+}
+.lb-rank {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  flex: none;
+}
+.lb-rank.r1 { background: #F4B41A; color: #261C12; border-color: #D99200; }
+.lb-rank.r2 { background: #DCE1E8; color: #261C12; border-color: #B4BDC9; }
+.lb-rank.r3 { background: #E4B795; color: #261C12; border-color: #C48A5E; }
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.dot.live { background: var(--okl); box-shadow: 0 0 0 3px rgba(22, 121, 75, 0.2); }
+.dot.exam { background: var(--sun); box-shadow: 0 0 0 3px rgba(244, 180, 26, 0.25); }
+.dot.off { background: var(--line); }
+.invite-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--bg);
+  border: 1px dashed var(--pri);
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+}

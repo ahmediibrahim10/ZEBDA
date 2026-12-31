@@ -1,5 +1,5 @@
 // الحسابات ومزامنة التقدم والإحصاءات
-const SYNC_KEYS = ['qd2', 'qdrev', 'qdlog', 'qdflag', 'qdexam', 'qdmine', 'qdtime', 'qdhistory', 'qd_mcounts', 'qdbest'];
+const SYNC_KEYS = ['qd2', 'qdrev', 'qdlog', 'qdflag', 'qdexam', 'qdmine', 'qdtime', 'qdhistory', 'qd_mcounts', 'qdbest', 'qd_snapshots'];
 let account_ = null;
 let profile_ = null;
 let signedIn = false;
@@ -15,6 +15,15 @@ function sendEvent(type, qid, ok) {
   let device = localStorage.getItem('qd_device');
   if (!device) localStorage.setItem('qd_device', (device = crypto.randomUUID()));
   sb.from('events').insert({ device, type, qid: qid || null, ok: ok ?? null }).then(() => {});
+  if (type === 'answer' && account_) {
+    sb.rpc('record_solve', { p_ok: Boolean(ok) }).then(({ data }) => {
+      if (data && data.ok && profile_) {
+        profile_.streak_days = data.streak_days;
+        profile_.today_correct = data.today_correct;
+        profile_.week_correct = data.week_correct;
+      }
+    });
+  }
 }
 
 async function cloudSave() {
@@ -130,6 +139,14 @@ async function cloudInit() {
     if (typeof inside !== 'undefined' && inside) open_(tab);
     else if (typeof route === 'function') route();
   }
+  if (account_) {
+    sb.rpc('pop_my_nudges').then(({ data: nudges }) => {
+      if (Array.isArray(nudges) && nudges.length) {
+        const first = nudges[0];
+        toast(`تشجيع من ${safe(first.from_name)} في جروب «${safe(first.group_name)}»: يلا نكمل مذاكرة!`);
+      }
+    });
+  }
 }
 
 async function authSubmit() {
@@ -184,3 +201,106 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') cloudSave();
 });
 sendEvent('open');
+
+// === الليدر بورد والجروبات أونلاين (YPT) ===
+let activeGroupChan = null;
+let activePresenceMap = {};
+let currentActivity = 'متصل';
+let activitySince = Date.now();
+
+function setLiveActivity(label) {
+  currentActivity = label || 'متصل';
+  activitySince = Date.now();
+  if (activeGroupChan && account_) {
+    activeGroupChan.track({
+      user_id: account_.id,
+      name: (profile_ && profile_.name) || 'طالب',
+      student_no: (profile_ && profile_.student_no) || '',
+      activity: currentActivity,
+      since: activitySince
+    }).catch(() => {});
+  }
+}
+
+function leaveGroupPresence() {
+  if (activeGroupChan && sb) {
+    sb.removeChannel(activeGroupChan);
+    activeGroupChan = null;
+    activePresenceMap = {};
+  }
+}
+
+function joinGroupPresence(groupId, onSync) {
+  if (!sb || !account_) return;
+  if (activeGroupChan && activeGroupChan.topic === 'realtime:group:' + groupId) {
+    setLiveActivity(currentActivity);
+    return;
+  }
+  leaveGroupPresence();
+  activeGroupChan = sb.channel('group:' + groupId, {
+    config: { presence: { key: account_.id } }
+  });
+  activeGroupChan.on('presence', { event: 'sync' }, () => {
+    const state = activeGroupChan.presenceState();
+    const map = {};
+    Object.keys(state).forEach((k) => {
+      const arr = state[k] || [];
+      if (arr.length) map[k] = arr[arr.length - 1];
+    });
+    activePresenceMap = map;
+    if (onSync) onSync(map);
+  });
+  activeGroupChan.subscribe(async (status) => {
+    if (status === 'SUBSCRIBED') {
+      await activeGroupChan.track({
+        user_id: account_.id,
+        name: (profile_ && profile_.name) || 'طالب',
+        student_no: (profile_ && profile_.student_no) || '',
+        activity: currentActivity,
+        since: activitySince
+      });
+    }
+  });
+}
+
+async function fetchLeaderboard(mode) {
+  if (!sb || !account_) return null;
+  const { data, error } = await sb.rpc('get_leaderboard', { p_mode: mode || 'today' });
+  if (error) throw error;
+  return data;
+}
+
+async function fetchMyGroups() {
+  if (!sb || !account_) return [];
+  const { data, error } = await sb.from('study_groups').select('id,name,description,invite_code,daily_goal,created_at').order('created_at', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+async function createGroup(name, desc, goal) {
+  const { data, error } = await sb.rpc('create_study_group', { p_name: name, p_desc: desc, p_goal: goal });
+  if (error) throw error;
+  return data;
+}
+
+async function joinGroupByCode(code) {
+  const { data, error } = await sb.rpc('join_study_group', { p_code: code });
+  if (error) throw error;
+  return data;
+}
+
+async function leaveGroup(groupId) {
+  const { error } = await sb.rpc('leave_study_group', { p_group_id: groupId });
+  if (error) throw error;
+}
+
+async function fetchGroupDetails(groupId) {
+  const { data, error } = await sb.rpc('get_group_details', { p_group_id: groupId });
+  if (error) throw error;
+  return data;
+}
+
+async function sendNudge(groupId, toUserId) {
+  const { error } = await sb.rpc('send_nudge', { p_group_id: groupId, p_to_user: toUserId });
+  if (error) throw error;
+}

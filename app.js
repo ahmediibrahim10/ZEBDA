@@ -233,6 +233,7 @@ const ICONS = {
   dash: '<path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   study: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   exam: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>',
+  community: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/>',
   0: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   1: '<circle cx="9" cy="7" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.2 0 4 1.3 4 3.5"/>',
@@ -447,6 +448,7 @@ function saveAnswer(id, ok) {
     put('qdtime', times);
     qStart = 0;
   }
+  recordWeeklySnapshot();
 }
 
 function getMistakeCategory(q) {
@@ -489,7 +491,8 @@ function getStreak() {
       break;
     }
   }
-  return streak;
+  const cloudStreak = typeof profile_ !== 'undefined' && profile_ ? Number(profile_.streak_days || 0) : 0;
+  return Math.max(streak, cloudStreak);
 }
 
 const PUB = [
@@ -503,10 +506,14 @@ const APP_NAV = [
   ['dash', 'الرئيسية'],
   ['study', 'التدرّب'],
   ['exam', 'الاختبارات'],
+  ['community', 'المجتمع'],
   ['profile', 'ملفي']
 ];
 let studyTab = 'skills';
 let simChoice = 'short';
+let communityTab = 'leaderboard';
+let lbMode = 'today';
+let currentGroupId = null;
 
 function show(html, pg) {
   if (inside) {
@@ -744,6 +751,7 @@ function dash() {
     ${puzzleHtml()}
 
     <h3 class="sec">تقدّمك</h3>
+    ${predictedScoreCardHtml()}
     ${journeyHtml()}
   `);
 }
@@ -1162,6 +1170,9 @@ function ask() {
   if (!q) return quit();
   const sk = SKILLS[q.skill] || SKILLS[0];
   const skLabel = skillName(q);
+  if (typeof setLiveActivity === 'function') {
+    setLiveActivity(examCfg ? 'في اختبار محاكي' : `يتدرّب · ${skLabel}`);
+  }
   const p = picks[idx];
   const answered = p !== undefined;
   const quiet = Boolean(end || place || examCfg);
@@ -1859,6 +1870,189 @@ function getDailyLeaks() {
   return [...new Set(customLeaks)];
 }
 
+function computeCurrentSkillAcc() {
+  const out = {};
+  const cats = {};
+  Object.keys(done).forEach((id) => {
+    const q = getQ(id);
+    if (!q) return;
+    const cat = getMistakeCategory(q);
+    cats[cat] = cats[cat] || { ok: 0, total: 0 };
+    cats[cat].total++;
+    if (done[id] === 1) cats[cat].ok++;
+  });
+  Object.keys(cats).forEach((cat) => {
+    if (cats[cat].total >= 2) out[cat] = Math.round((cats[cat].ok / cats[cat].total) * 100);
+  });
+  return out;
+}
+
+function recordWeeklySnapshot() {
+  const solved = Object.keys(done).length;
+  if (!solved) return;
+  const correct = Object.values(done).filter((v) => v === 1).length;
+  const acc = Math.round((correct / solved) * 100);
+  const tVals = Object.values(times);
+  const avgSec = tVals.length ? Math.round(tVals.reduce((a, b) => a + b, 0) / tVals.length) : 0;
+  const snaps = load('qd_snapshots', []);
+  const d = today();
+  const entry = { date: d, acc, avgSec, solved, skillAcc: computeCurrentSkillAcc() };
+  const idx = snaps.findIndex((s) => s.date === d);
+  if (idx >= 0) snaps[idx] = entry;
+  else snaps.push(entry);
+  snaps.sort((a, b) => a.date.localeCompare(b.date));
+  put('qd_snapshots', snaps.slice(-30));
+}
+
+function computePredictedScore() {
+  const ids = Object.keys(done);
+  if (ids.length < 5) return null;
+  const weights = { easy: 1, medium: 1.35, hard: 1.75 };
+  let wOk = 0;
+  let wTotal = 0;
+  ids.forEach((id) => {
+    const q = getQ(id);
+    const w = weights[(q && q.diff) || 'medium'] || 1.35;
+    wTotal += w;
+    if (done[id] === 1) wOk += w;
+  });
+  const weightedAcc = wTotal ? (wOk / wTotal) * 100 : 0;
+
+  const tVals = Object.values(times);
+  const avgSec = tVals.length ? Math.round(tVals.reduce((a, b) => a + b, 0) / tVals.length) : 0;
+  let speedAdj = 0;
+  if (avgSec > 0) {
+    if (avgSec <= 45) speedAdj = 4;
+    else if (avgSec <= 60) speedAdj = 2;
+    else if (avgSec > 80) speedAdj = -3;
+  }
+
+  let base = weightedAcc;
+  let stabilityText = 'تحتاج اختبارات محاكية';
+  if (examHistory.length > 0) {
+    const recentExams = examHistory.slice(0, 5);
+    const examAvg = recentExams.reduce((a, b) => a + b.pct, 0) / recentExams.length;
+    base = weightedAcc * 0.65 + examAvg * 0.35;
+    if (recentExams.length >= 2) {
+      const minP = Math.min(...recentExams.map((x) => x.pct));
+      const maxP = Math.max(...recentExams.map((x) => x.pct));
+      if (maxP - minP <= 12) {
+        speedAdj += 2;
+        stabilityText = 'ثبات ممتاز';
+      } else {
+        stabilityText = 'تذبذب بسيط';
+      }
+    } else {
+      stabilityText = 'اختبار واحد مسجل';
+    }
+  }
+
+  const score = Math.max(40, Math.min(100, Math.round(base + speedAdj)));
+  const milestones = [70, 80, 85, 90, 95, 100];
+  const nextTarget = milestones.find((m) => m > score) || 100;
+  const diffToTarget = Math.max(0, nextTarget - score);
+
+  return {
+    score,
+    weightedAcc: Math.round(weightedAcc),
+    avgSec,
+    stabilityText,
+    nextTarget,
+    diffToTarget,
+    solved: ids.length
+  };
+}
+
+function predictedScoreCardHtml() {
+  const pred = computePredictedScore();
+  if (!pred) {
+    return `<div class="box">
+      <div class="row">
+        <h3>توقّع درجتك في قياس</h3>
+        <span class="badge">قيد الحساب</span>
+      </div>
+      <small>حل ${ar(Math.max(1, 5 - Object.keys(done).length))} أسئلة إضافية ليظهر توقع درجتك الموزون حسب الصعوبة والسرعة.</small>
+    </div>`;
+  }
+  return `<div class="box">
+    <div class="row">
+      <div>
+        <h3>توقّع درجتك في قياس</h3>
+        <small>${pred.diffToTarget > 0 ? `ناقصك تقريبًا ${ar(pred.diffToTarget)} نقاط للوصول إلى +${ar(pred.nextTarget)}` : 'أداء استثنائي في أعلى نطاق!'}</small>
+      </div>
+      <div style="text-align:center">
+        <b style="font-size:28px;color:var(--pri)">${ar(pred.score)}</b><small> / ١٠٠</small>
+      </div>
+    </div>
+    <div class="bar" style="margin:10px 0"><div style="width:${pred.score}%"></div></div>
+    <div class="row">
+      <small>الدقة الموزونة: <b>${ar(pred.weightedAcc)}٪</b></small>
+      <small>السرعة: <b>${pred.avgSec ? ar(pred.avgSec) + ' ث' : '—'}</b></small>
+      <small>الثبات: <b>${pred.stabilityText}</b></small>
+    </div>
+  </div>`;
+}
+
+function weeklyComparisonHtml() {
+  recordWeeklySnapshot();
+  const snaps = load('qd_snapshots', []);
+  const d = today();
+  const targetWeekAgo = later(-7);
+  const pastSnaps = snaps.filter((s) => s.date < d);
+  if (!pastSnaps.length) {
+    return `<div class="box">
+      <h3>مقارنة أدائك مع نفسك (قبل أسبوع vs اليوم)</h3>
+      <small>تم حفظ نقطة البداية لليوم. مع استمرار تدريبك ستظهر هنا مقارنة سرعتك ودقتك أسبوعيًا تلقائيًا.</small>
+    </div>`;
+  }
+  // أقرب لقطة إلى قبل ٧ أيام
+  const baseline = pastSnaps.reduce((best, cur) =>
+    Math.abs(Date.parse(cur.date) - Date.parse(targetWeekAgo)) < Math.abs(Date.parse(best.date) - Date.parse(targetWeekAgo)) ? cur : best
+  );
+
+  const curSolved = Object.keys(done).length;
+  const curCorrect = Object.values(done).filter((v) => v === 1).length;
+  const curAcc = curSolved ? Math.round((curCorrect / curSolved) * 100) : 0;
+  const tVals = Object.values(times);
+  const curAvgSec = tVals.length ? Math.round(tVals.reduce((a, b) => a + b, 0) / tVals.length) : 0;
+  const curSkills = computeCurrentSkillAcc();
+
+  let speedLine = '';
+  if (baseline.avgSec > 0 && curAvgSec > 0) {
+    const pct = Math.round(((baseline.avgSec - curAvgSec) / baseline.avgSec) * 100);
+    const label = pct > 0 ? `<span class="badge easy">تحسن ${ar(pct)}٪</span>` : pct < 0 ? `<span class="badge hard">أبطأ ${ar(Math.abs(pct))}٪</span>` : '<span class="badge">نفس السرعة</span>';
+    speedLine = `<div class="setting-row"><div><b>سرعتك في السؤال</b><br><small>${ar(baseline.avgSec)} ث ← ${ar(curAvgSec)} ث</small></div>${label}</div>`;
+  }
+
+  const accDiff = curAcc - baseline.acc;
+  const accBadge = accDiff > 0 ? `<span class="badge easy">+${ar(accDiff)}٪</span>` : accDiff < 0 ? `<span class="badge hard">${ar(accDiff)}٪</span>` : '<span class="badge">ثابت</span>';
+  const accLine = `<div class="setting-row"><div><b>دقتك العامة</b><br><small>${ar(baseline.acc)}٪ ← ${ar(curAcc)}٪</small></div>${accBadge}</div>`;
+
+  // مقارنة المهارات المشتركة (نختار أكثر مهارة تغيرًا مثل الهندسة وغيرها)
+  const skillChanges = Object.keys(curSkills)
+    .filter((k) => baseline.skillAcc && k in baseline.skillAcc)
+    .map((k) => ({ name: k, oldV: baseline.skillAcc[k], newV: curSkills[k], diff: curSkills[k] - baseline.skillAcc[k] }))
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+
+  const skillLines = skillChanges
+    .slice(0, 3)
+    .map((s) => {
+      const bdg = s.diff > 0 ? `<span class="badge easy">+${ar(s.diff)}٪</span>` : s.diff < 0 ? `<span class="badge hard">${ar(s.diff)}٪</span>` : '<span class="badge">ثابت</span>';
+      return `<div class="setting-row"><div><b>دقتك في ${s.name}</b><br><small>${ar(s.oldV)}٪ ← ${ar(s.newV)}٪</small></div>${bdg}</div>`;
+    })
+    .join('');
+
+  return `<div class="box">
+    <div class="row">
+      <h3>مقارنة أدائك مع نفسك</h3>
+      <small>مقارنة بيوم ${baseline.date}</small>
+    </div>
+    ${speedLine}
+    ${accLine}
+    ${skillLines}
+  </div>`;
+}
+
 function profile() {
   stop();
   const totalSolved = Object.keys(done).length;
@@ -1880,6 +2074,9 @@ function profile() {
       <div class="stat-card"><b>${ar(streak)}</b><small>أيام متتالية</small></div>
       <div class="stat-card"><b>${avgSec ? ar(avgSec) + ' ث' : '—'}</b><small>متوسط وقت السؤال</small></div>
     </div>
+
+    ${predictedScoreCardHtml()}
+    ${weeklyComparisonHtml()}
 
     <div class="box">
       <h3>نشاط آخر ٧ أيام</h3>
@@ -1954,13 +2151,267 @@ function leaks() { open_('study', 'leaks'); }
 function progress() { open_('profile'); }
 function account() { open_('profile'); }
 
+function community(sub) {
+  stop();
+  if (typeof setLiveActivity === 'function') setLiveActivity('يتصفح المجتمع');
+  if (sub) communityTab = sub;
+  if (!sb || typeof account_ === 'undefined' || !account_) {
+    show(`<div class="box narrow">
+      <h3>المجتمع والليدر بورد</h3>
+      <p>سجّل الدخول بحسابك لتظهر في الليدر بورد اليومي، وتحفظ الستريك أونلاين، وتذاكر مع أصدقائك في جروبات مباشرة.</p>
+      <a class="btn main" href="#login">تسجيل الدخول</a>
+    </div>`);
+    return;
+  }
+  show(`
+    <div class="seg-tabs">
+      <button class="${communityTab === 'leaderboard' ? 'on' : ''}" onclick="currentGroupId=null;community('leaderboard')">الليدر بورد</button>
+      <button class="${communityTab === 'groups' ? 'on' : ''}" onclick="community('groups')">جروباتي (YPT)</button>
+    </div>
+    <div id="comm-body"><div class="box"><small>جاري التحميل...</small></div></div>
+  `);
+  if (communityTab === 'leaderboard') loadLeaderboardView();
+  else if (currentGroupId) openGroupView(currentGroupId);
+  else loadGroupsListView();
+}
+
+async function loadLeaderboardView() {
+  const box = document.getElementById('comm-body');
+  if (!box) return;
+  try {
+    const data = await fetchLeaderboard(lbMode);
+    if (!data) return;
+    const top = data.top || [];
+    const me = data.me;
+    const nextScore = data.next_score;
+    const unit = lbMode === 'streak' ? 'يوم' : 'صح';
+
+    let motivation = '';
+    if (me) {
+      const need = nextScore !== null && nextScore !== undefined ? Math.max(1, nextScore - me.score + 1) : 0;
+      motivation = `<div class="box hint row">
+        <div>
+          <b>ترتيبك الحالي: المركز ${ar(me.rank)}</b>
+          <br><small>${me.rank === 1 ? 'أنت في الصدارة حاليًا! حافظ على تقدمك.' : `حل ${ar(need)} ${lbMode === 'streak' ? 'أيام' : 'أسئلة صح'} لتتقدم للمركز ${ar(me.rank - 1)}`}</small>
+        </div>
+        <span class="badge easy">${ar(me.score)} ${unit}</span>
+      </div>`;
+    }
+
+    box.innerHTML = `
+      <div class="filters">
+        <button class="chip ${lbMode === 'today' ? 'on' : ''}" onclick="lbMode='today';loadLeaderboardView()">اليوم</button>
+        <button class="chip ${lbMode === 'week' ? 'on' : ''}" onclick="lbMode='week';loadLeaderboardView()">هذا الأسبوع</button>
+        <button class="chip ${lbMode === 'streak' ? 'on' : ''}" onclick="lbMode='streak';loadLeaderboardView()">أطول ستريك</button>
+      </div>
+      <div class="box" style="padding:0;overflow:hidden">
+        ${
+          top.length
+            ? top
+                .map(
+                  (r) => `<div class="lb-row ${r.is_me ? 'me' : ''}">
+                  <div class="row">
+                    <span class="lb-rank ${r.rank <= 3 ? 'r' + r.rank : ''}">${ar(r.rank)}</span>
+                    <div>
+                      <b>${clean(r.name)}</b> <small dir="ltr">ZB-${r.student_no || '—'}</small>
+                      ${r.streak > 0 ? `<br><small>ستريك: ${ar(r.streak)} يوم</small>` : ''}
+                    </div>
+                  </div>
+                  <b>${ar(r.score)} <small>${unit}</small></b>
+                </div>`
+                )
+                .join('')
+            : '<div style="padding:18px"><small>لا توجد نتائج مسجلة بعد.</small></div>'
+        }
+      </div>
+      ${motivation}
+    `;
+  } catch (e) {
+    box.innerHTML = `<div class="box"><small>تأكد من تشغيل ملف community_setup.sql في Supabase لتفعيل الليدر بورد.</small></div>`;
+  }
+}
+
+async function loadGroupsListView() {
+  const box = document.getElementById('comm-body');
+  if (!box) return;
+  try {
+    const groups = await fetchMyGroups();
+    box.innerHTML = `
+      <div class="cols">
+        <div class="box">
+          <h3>انضمام بكود دعوة</h3>
+          <div class="row" style="margin-top:8px">
+            <input id="join-code" placeholder="مثال: A7B9C2" dir="ltr" style="flex:1;text-transform:uppercase">
+            <button class="main" onclick="doJoinGroup()">انضمام</button>
+          </div>
+        </div>
+        <div class="box">
+          <h3>إنشاء جروب مذاكرة</h3>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <input id="grp-name" placeholder="اسم الجروب (مثل: تحدي +٩٥)">
+            <div class="row">
+              <input id="grp-goal" type="number" min="10" max="5000" value="200" placeholder="الهدف اليومي" style="flex:1">
+              <button class="main" onclick="doCreateGroup()">إنشاء</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h3>جروباتي (${ar(groups.length)})</h3>
+      ${
+        groups.length
+          ? `<div class="list">${groups
+              .map(
+                (g) => `<button onclick="openGroupView('${g.id}')">
+                <span class="row">
+                  <b>${clean(g.name)}</b>
+                  <small>كود: <span dir="ltr">${clean(g.invite_code)}</span> · هدف اليوم: ${ar(g.daily_goal)}</small>
+                </span>
+              </button>`
+              )
+              .join('')}</div>`
+          : '<div class="box"><small>لم تنضم لأي جروب بعد. أنشئ جروبًا وادعُ أصدقاءك للمذاكرة معًا!</small></div>'
+      }
+    `;
+  } catch (e) {
+    box.innerHTML = `<div class="box"><small>تأكد من تشغيل ملف community_setup.sql في Supabase لتفعيل الجروبات.</small></div>`;
+  }
+}
+
+async function doCreateGroup() {
+  const name = (document.getElementById('grp-name').value || '').trim();
+  const goal = +(document.getElementById('grp-goal').value || 200);
+  if (name.length < 2) return toast('اكتب اسم الجروب (حرفين على الأقل).');
+  try {
+    const res = await createGroup(name, '', goal);
+    toast(`تم إنشاء الجروب! كود الدعوة: ${res.invite_code}`);
+    openGroupView(res.id);
+  } catch (e) {
+    toast(e.message || 'تعذر إنشاء الجروب.');
+  }
+}
+
+async function doJoinGroup() {
+  const code = (document.getElementById('join-code').value || '').trim();
+  if (!code) return toast('أدخل كود الجروب.');
+  try {
+    const res = await joinGroupByCode(code);
+    toast(`انضممت إلى جروب «${res.name}»`);
+    openGroupView(res.id);
+  } catch (e) {
+    toast(e.message || 'كود الجروب غير صحيح.');
+  }
+}
+
+function copyGroupCode(code) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(code).then(() => toast('تم نسخ كود الجروب: ' + code));
+  } else {
+    prompt('انسخ كود الجروب:', code);
+  }
+}
+
+async function openGroupView(groupId) {
+  currentGroupId = groupId;
+  const box = document.getElementById('comm-body');
+  if (!box) return;
+  try {
+    const data = await fetchGroupDetails(groupId);
+    const g = data.group;
+    const members = data.members || [];
+    const totalToday = data.total_today || 0;
+    const pct = Math.min(100, Math.round((totalToday / (g.daily_goal || 100)) * 100));
+
+    const renderMembers = (pMap) => {
+      const el = document.getElementById('grp-members');
+      if (!el) return;
+      el.innerHTML = members
+        .map((m) => {
+          const live = pMap[m.user_id];
+          let dotClass = 'off';
+          let statusTxt = m.active_today ? 'نشط اليوم · غير متصل الآن' : 'لم يحل اليوم بعد';
+          if (live) {
+            const act = live.activity || 'متصل';
+            dotClass = act.includes('اختبار') ? 'exam' : 'live';
+            const mins = Math.max(1, Math.floor((Date.now() - (live.since || Date.now())) / 60000));
+            statusTxt = `${clean(act)} (منذ ${ar(mins)} د)`;
+          }
+          return `<div class="lb-row ${m.is_me ? 'me' : ''}">
+            <div class="row">
+              <span class="dot ${dotClass}"></span>
+              <div>
+                <b>${clean(m.name)}</b> <small dir="ltr">ZB-${m.student_no || '—'}</small>
+                <br><small>${statusTxt}</small>
+              </div>
+            </div>
+            <div class="row">
+              <div style="text-align:left">
+                <b>${ar(m.today_correct)} صح</b>
+                ${m.streak_days > 0 ? `<br><small>ستريك ${ar(m.streak_days)} يوم</small>` : ''}
+              </div>
+              ${!m.is_me && !m.active_today ? `<button style="min-height:32px;padding:3px 10px;font-size:12px" onclick="doNudge('${g.id}','${m.user_id}')">تشجيع</button>` : ''}
+            </div>
+          </div>`;
+        })
+        .join('');
+    };
+
+    box.innerHTML = `
+      <div class="row">
+        <button onclick="currentGroupId=null;loadGroupsListView()">كل الجروبات</button>
+        <button class="invite-pill" onclick="copyGroupCode('${clean(g.invite_code)}')">كود الدعوة: <span dir="ltr">${clean(g.invite_code)}</span> (نسخ)</button>
+      </div>
+      <div class="box">
+        <div class="row">
+          <h3>${clean(g.name)}</h3>
+          <small>${ar(members.length)} أعضاء</small>
+        </div>
+        <div style="margin-top:10px">هدف الجروب اليوم: <b>${ar(totalToday)}</b> من <b>${ar(g.daily_goal)}</b> سؤال صح (${ar(pct)}٪)</div>
+        <div class="bar"><div style="width:${pct}%"></div></div>
+      </div>
+      <div class="box" style="padding:0;overflow:hidden" id="grp-members"></div>
+      <button onclick="doLeaveGroup('${g.id}')">مغادرة الجروب</button>
+    `;
+
+    renderMembers(typeof activePresenceMap !== 'undefined' ? activePresenceMap : {});
+    if (typeof joinGroupPresence === 'function') {
+      joinGroupPresence(groupId, (pMap) => renderMembers(pMap));
+    }
+  } catch (e) {
+    toast(e.message || 'تعذر تحميل الجروب.');
+    currentGroupId = null;
+    loadGroupsListView();
+  }
+}
+
+async function doNudge(groupId, toUserId) {
+  try {
+    await sendNudge(groupId, toUserId);
+    toast('تم إرسال التشجيع لصديقك!');
+  } catch (e) {
+    toast(e.message || 'تعذر إرسال التشجيع.');
+  }
+}
+
+async function doLeaveGroup(groupId) {
+  if (!confirm('هل تريد مغادرة هذا الجروب؟')) return;
+  await leaveGroup(groupId);
+  if (typeof leaveGroupPresence === 'function') leaveGroupPresence();
+  currentGroupId = null;
+  toast('غادرت الجروب.');
+  loadGroupsListView();
+}
+
 function open_(f, sub) {
   tab = f;
   if (f === 'study') return study(sub);
+  if (f === 'community') return community(sub);
+  if (typeof setLiveActivity === 'function' && !list.length) setLiveActivity('متصل');
   ({
     dash,
     study,
     exam: intro,
+    community,
     profile
   })[f]();
 }

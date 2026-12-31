@@ -165,6 +165,11 @@ async function students() {
                   <button onclick="grant('${u.id}',365)">+سنة</button>
                   <button onclick="grant('${u.id}',0)">إلغاء</button>
                   ${u.id !== myUserId ? `<button onclick="toggleRole('${u.id}','${u.role}')">${u.role === 'admin' ? 'تحويل لطالب' : 'ترقية لأدمن'}</button>` : ''}
+                  ${u.id !== myUserId ? `<button style="border-color:var(--nol);color:var(--nol)" onclick="deleteAccount('${u.id}','${esc(u.email)}')">حذف الحساب</button>` : ''}
+                </div>
+                <div class="admin-actions" style="margin-top:6px">
+                  <input type="date" id="exp-${u.id}" min="${today}" value="${esc(u.paid_until || today)}" style="width:auto;min-height:32px;padding:2px 6px;font-size:12px">
+                  <button onclick="setExactDate('${u.id}')">تحديد التاريخ</button>
                 </div>`
               ])
             )
@@ -183,6 +188,31 @@ async function grant(id, days) {
   }
   const { error } = await sb.from('profiles').update({ paid_until }).eq('id', id);
   toast(error ? error.message : days ? `تم التفعيل حتى ${paid_until}` : 'تم إلغاء الاشتراك.');
+  students();
+}
+
+async function setExactDate(id) {
+  const input = document.getElementById('exp-' + id);
+  const paid_until = input ? input.value : '';
+  if (!paid_until) return toast('اختر تاريخًا صحيحًا أولًا.');
+  if (!confirm(`تحديد انتهاء الاشتراك بتاريخ ${paid_until}؟`)) return;
+  const { error } = await sb.from('profiles').update({ paid_until }).eq('id', id);
+  toast(error ? error.message : `تم تحديد الاشتراك حتى ${paid_until}`);
+  students();
+}
+
+async function deleteAccount(id, email) {
+  if (!confirm(`تحذير: سيتم حذف الحساب (${email}) وجميع بياناته نهائيًا من الموقع. هل أنت متأكد؟`)) return;
+  const { error } = await sb.rpc('delete_user_account', { target_id: id });
+  if (error) {
+    if (error.message && error.message.includes('delete_user_account')) {
+      toast('يرجى تشغيل ملف admin_delete_user.sql في Supabase أولًا لتفعيل حذف الحسابات.');
+    } else {
+      toast(error.message);
+    }
+    return;
+  }
+  toast('تم حذف الحساب نهائيًا.');
   students();
 }
 
