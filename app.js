@@ -3,6 +3,7 @@ const $ = document.getElementById('app');
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
 const DIFF_LABEL = { easy: 'سهل', medium: 'متوسط', hard: 'صعب' };
 const DAY = 864e5;
+const MARK = '<img src="icon-192.png" alt="" width="34" height="34" style="vertical-align:middle;margin-inline-end:8px">';
 
 const ar = (n) => Number(n).toLocaleString('ar-EG', { useGrouping: false });
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -139,6 +140,14 @@ function formatMath(text) {
 }
 
 function formatQuestionHtml(text) {
+  const t = text.match(/^([^(]*)\(([^()]*\|[^()]*)\)([\s\S]*)$/);
+  if (t) {
+    const rows = t[2].split('|').map((row) => {
+      const [head, ...rest] = row.split(':');
+      return `<tr><th style="border:1px solid var(--line);padding:6px 10px">${head.trim()}</th><td style="border:1px solid var(--line);padding:6px 10px">${rest.join(':').trim()}</td></tr>`;
+    });
+    return `<div class="q-text">${formatMath(t[1].trim())}</div><table style="width:100%;border-collapse:collapse;margin:10px 0;font-size:.9em">${rows.join('')}</table><div class="q-text">${formatMath(t[3].replace(/^[\s،,]+/, ''))}</div>`;
+  }
   const m = text.match(/([\s\S]*?)قارن بين:?\s*\nالقيمة الأولى:\s*(.+)\nالقيمة الثانية:\s*(.+)/);
   if (!m) return `<div class="q-text">${formatMath(text)}</div>`;
   const intro = m[1].trim();
@@ -265,9 +274,7 @@ function report_(id) {
   put('qdreports', reports);
   const q = getQ(id);
   const text = `بلاغ عن غلط في سؤال بمنصة الزبده\nرقم السؤال: ${id}${q.diagram && q.diagram.src ? `\nالصورة: ${q.diagram.src}` : ''}\nالمشكلة: `;
-  if (navigator.share) navigator.share({ text }).catch(() => {});
-  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('تم نسخ البلاغ. أرسله لمشرف الموقع.'), () => toast(`اكتب للمشرف رقم السؤال: ${id}`));
-  else toast(`اكتب للمشرف رقم السؤال: ${id}`);
+  sendToTeam(text);
 }
 
 // قالب الزبدة: يمتلئ مع الهدف اليومي
@@ -298,8 +305,8 @@ function journeyHtml() {
   </section>`;
 }
 
-const CHEERS = ['زبدة الزبدة!', 'الله ينوّر!', 'كده الكلام!', 'وحش الكمي!'];
-const COMFORT = ['ولا يهمك، ركّز في الحل', 'الغلطة دي هتفتكرها', 'قربت، جرّب اللي بعده'];
+const CHEERS = ['زبدة الزبدة!', 'الله عليك!', 'كذا الشغل!', 'وحش الكمي!'];
+const COMFORT = ['ولا يهمك، ركّز في الحل', 'هالغلطة ما راح تنساها', 'قرّبت، جرّب اللي بعده'];
 const pickOne = (a) => a[(Math.random() * a.length) | 0];
 
 // رشّة مكعبات زبدة مع الإجابة الصحيحة
@@ -414,7 +421,7 @@ const PUB = [
   ['home', 'الرئيسية'],
   ['courses', 'الدورات'],
   ['try', 'جرّب مجانًا'],
-  ['prices', 'الأسعار'],
+  ['prices', 'السعر'],
   ['faq', 'الأسئلة الشائعة']
 ];
 const APP_NAV = [
@@ -434,7 +441,7 @@ function show(html, pg) {
       <div class="shell">
         <nav class="side">
           <div class="brand">
-            <a href="#home"><h3>الزبده</h3></a>
+            <a href="#home"><h3>${MARK}الزبده</h3></a>
             <small>تدريب القدرات الكمي</small>
           </div>
           ${APP_NAV.map(([f, n]) => `<button class="${f === tab ? 'on' : ''}" onclick="open_('${f}')">${svgIcon(f)}<span>${n}</span></button>`).join('')}
@@ -445,7 +452,7 @@ function show(html, pg) {
         </nav>
         <div class="app-main">
           <div class="app-topbar">
-            <h2>${svgIcon(tab)}<span>${title}</span></h2>
+            <h2>${MARK}<span>${title}</span></h2>
             <div class="row">
               ${streak > 0 ? `<span class="badge easy">سلسلة ${ar(streak)} يوم</span>` : ''}
               <button class="theme-btn" onclick="toggleTheme()">${themeLabel()}</button>
@@ -457,7 +464,7 @@ function show(html, pg) {
   } else {
     $.innerHTML = `
       <header>
-        <a class="logo" href="#home">الزبده</a>
+        <a class="logo" href="#home">${MARK}الزبده</a>
         <div class="nav-links">
           ${PUB.map(([f, n]) => `<a class="${f === (pg || 'try') ? 'on' : ''}" href="#${f}">${n}</a>`).join('')}
         </div>
@@ -471,8 +478,7 @@ function show(html, pg) {
         ${[
           ['contact', 'تواصل معنا'],
           ['privacy', 'سياسة الخصوصية'],
-          ['terms', 'الشروط'],
-          ['refund', 'الاسترجاع']
+          ['terms', 'الشروط']
         ]
           .map(([f, n]) => `<a href="#${f}">${n}</a>`)
           .join('')}
@@ -500,7 +506,7 @@ function stop() {
 function renderDiagram(d) {
   const pic = arguments[0];
   if (pic && pic.type === 'img') {
-    return `<img src="${pic.src}" alt="صورة السؤال" style="display:block;width:100%;max-width:700px;margin:12px auto;border-radius:10px;background:#fff">`;
+    return `<img src="${pic.src}" alt="صورة السؤال" onerror="this.outerHTML='<p>ما تحمّلت صورة السؤال. تأكد من الاتصال، أو بلّغ عنها.</p>'" style="display:block;width:100%;max-width:700px;margin:12px auto;border-radius:10px;background:#fff">`;
   }
   if (!d) return '';
   if (d.type === 'svg') return d.svg;
@@ -568,14 +574,14 @@ function planHtml() {
       <h3>خطة اليوم</h3>
       ${streak > 0 ? `<span class="badge easy">سلسلة ${ar(streak)} يوم</span>` : ''}
     </div>
-    <div>حللت ${ar(n)} من هدف ${ar(goal)}</div>
+    <div>حليت ${ar(n)} من هدف ${ar(goal)}</div>
     <div class="bar"><div style="width:${Math.min(100, (n / goal) * 100)}%"></div></div>
     <div class="row" style="margin-top:8px">
       <small>مراجعة مستحقة: ${ar(dueNow().length)}</small>
       ${days > 0 ? `<small>باقي على اختبارك ${ar(days)} يوم</small>` : ''}
     </div>
     <label style="display:block;margin-top:8px">
-      <small>ميعاد اختبارك</small>
+      <small>موعد اختبارك</small>
       <input type="date" min="${later(1)}" value="${examDay}" onchange="examDay=this.value;put('qdexam',examDay);dash()">
     </label>
   </div>`;
@@ -617,15 +623,19 @@ function dash() {
         ${days > 0 ? `<span class="badge medium">باقي على اختبارك ${ar(days)} يوم</span>` : ''}
       </div>
       ${butterBar(n, goal)}
-      <p>جلسة اليوم: ${[plan.due.length && `${ar(plan.due.length)} من أخطائك`, plan.weak.length && `${ar(plan.weak.length)} من أضعف جزء`, plan.rest.length && `${ar(plan.rest.length)} جديدة`].filter(Boolean).join('، ') || 'خلصت كل الأسئلة'}</p>
+      <p>جلسة اليوم: ${[plan.due.length && `${ar(plan.due.length)} من أخطائك`, plan.weak.length && `${ar(plan.weak.length)} من أضعف جزء`, plan.rest.length && `${ar(plan.rest.length)} جديدة`].filter(Boolean).join('، ') || 'خلّصت كل الأسئلة'}</p>
       <button class="main big" onclick="dailySession()">ابدأ جلسة اليوم</button>
     </section>
 
     <div class="quick">
       <button onclick="resume()"><b>${Object.keys(done).length ? 'كمّل تدريبك' : 'ابدأ التدريب'}</b><small>من آخر نقطة</small></button>
-      <button onclick="startExam('challenge')"><b>تحدي ٥ دقائق</b><small>${challengeDone ? 'اتحل النهارده' : '٥ أسئلة'}</small></button>
+      <button onclick="startExam('challenge')"><b>تحدي ٥ دقائق</b><small>${challengeDone ? 'خلّصته اليوم' : '٥ أسئلة'}</small></button>
       <button onclick="start(getDailyLeaks())"><b>تسريبات اليوم</b><small>${ar(leaksCount)} أسئلة</small></button>
     </div>
+
+    <div class="box row"><div><b>تحدي السلسلة</b><br><small>أفضل رقم لك: ${ar(load('qdbest', 0))}</small></div><button class="main" onclick="streakGame()">ابدأ</button></div>
+
+    ${puzzleHtml()}
 
     ${journeyHtml()}
 
@@ -647,7 +657,9 @@ function study(sub) {
   const validFlags = flags.filter((id) => getQ(id));
 
   let bodyHtml = '';
-  if (studyTab === 'skills') {
+  if (studyTab === 'laws') {
+    bodyHtml = lawsHtml();
+  } else if (studyTab === 'skills') {
     bodyHtml = `
       <div class="row">
         <h3>المهارات (${ar(SKILLS.length)})</h3>
@@ -746,6 +758,13 @@ function study(sub) {
       }
 
       ${
+        Object.keys(mistakeCounts).some((id) => getQ(id) && mistakeCounts[id] > 1)
+          ? `<div class="box row"><div><b>أسئلة تتكرر غلطتك فيها</b><br><small>غلطت فيها مرتين أو أكثر</small></div>
+          <button onclick="start(repeatedIds())">حلّها</button></div>`
+          : ''
+      }
+
+      ${
         validFlags.length
           ? `<div class="box">
           <div class="row">
@@ -762,6 +781,7 @@ function study(sub) {
     <div class="seg-tabs">
       <button class="${studyTab === 'skills' ? 'on' : ''}" onclick="study('skills')">المهارات</button>
       <button class="${studyTab === 'leaks' ? 'on' : ''}" onclick="study('leaks')">تسريبات اليوم</button>
+      <button class="${studyTab === 'laws' ? 'on' : ''}" onclick="study('laws')">القوانين</button>
       <button class="${studyTab === 'mistakes' ? 'on' : ''}" onclick="study('mistakes')">أخطائي والمميزة</button>
     </div>
     ${bodyHtml}
@@ -809,6 +829,12 @@ function train(skillId) {
   const firstUnsolved = ids.findIndex((id) => !(id in done));
   start(firstUnsolved > 0 ? ids.slice(firstUnsolved).concat(ids.slice(0, firstUnsolved)) : ids);
 }
+
+const repeatedIds = () =>
+  Object.keys(mistakeCounts)
+    .filter((id) => getQ(id) && mistakeCounts[id] > 1)
+    .sort((a, b) => mistakeCounts[b] - mistakeCounts[a])
+    .slice(0, 20);
 
 function startRandomMistakes(count) {
   const wrongs = [...wrongIds()];
@@ -1446,11 +1472,24 @@ function report() {
     else if (c.from !== q.ans && c.to === q.ans) chWrongToRight++;
   });
 
+  const bySk = {};
+  res.forEach((x) => {
+    const name = x.q.group ? 'أقسام المذكرات' : skillName(x.q);
+    bySk[name] = bySk[name] || { ok: 0, n: 0 };
+    bySk[name].n++;
+    if (x.ok) bySk[name].ok++;
+  });
+  const levels = Object.entries(bySk).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n);
+  const levelHtml = `<div class="box"><h3>مستواك في كل مهارة</h3>
+    ${levels.map(([n, v]) => `<div class="row"><b>${n}</b><small>${ar(v.ok)} من ${ar(v.n)}</small></div><div class="bar"><div style="width:${(v.ok / v.n) * 100}%"></div></div>`).join('')}
+    ${levels.length && levels[0][1].ok < levels[0][1].n ? `<p><b>ذاكر أول: ${levels[0][0]}</b></p>` : ''}
+    <button onclick="shareResult(${totalOk}, ${res.length})">شارك نتيجتك</button></div>`;
+
   show(`<div class="narrow">
     <div class="hero">
       <div class="stars" role="img" aria-label="تقييم النتيجة">${[0.01, 0.6, 0.85].map((t) => `<span class="${res.length && totalOk / res.length >= t ? 'on' : ''}">★</span>`).join('')}</div>
       <h1>${ar(totalOk)} من ${ar(res.length)}</h1>
-      ${weakSkills.length ? 'تحتاج مراجعة: ' + weakSkills.join('، ') : 'كل إجاباتك صحيحة!'}
+      ${weakSkills.length ? 'تحتاج مراجعة: ' + weakSkills.slice(0, 3).join('، ') + (weakSkills.length > 3 ? ` و${ar(weakSkills.length - 3)} غيرها` : '') : 'كل إجاباتك صحيحة!'}
     </div>
 
     ${fc ? `<div class="box hint">
@@ -1460,6 +1499,8 @@ function report() {
         <div class="stat-card"><b>${ar(fc.score)} / ${ar(fc.total)}</b><small>نتيجة ${fc.name} (${fc.avgSec ? ar(fc.avgSec) + ' ث/س' : '—'})</small></div>
       </div>
     </div>` : ''}
+
+    ${levelHtml}
 
     <div class="box">
       <h3>تحليل الوقت مقابل الدقة</h3>
@@ -1492,6 +1533,7 @@ function report() {
     ${pl && firstWrong ? `<button class="main" onclick="train(${firstWrong.q.skill})">ابدأ بمهارة: ${SKILLS[firstWrong.q.skill].name}</button>` : ''}
 
     <h3>مراجعة الأسئلة</h3>
+    <button onclick="document.querySelectorAll('details.ok').forEach((d) => (d.hidden = !d.hidden))">أغلاطي فقط / الكل</button>
     ${res
       .map(
         (r, n) => `<details class="box ${r.ok ? 'ok' : 'no'}">
@@ -1510,7 +1552,7 @@ function report() {
       </details>`
       )
       .join('')}
-    ${inside ? `<button class="main" onclick="mistakes()">حل أخطائي من جديد</button>` : `<a class="btn" href="#prices">اشترك لتكمل باقي الأسئلة</a>`}
+    ${inside ? `<button class="main" onclick="mistakes()">حل أخطائي من جديد</button>` : `<a class="btn" href="#login">ادخل وكمّل باقي الأسئلة</a>`}
   </div>`);
 }
 
@@ -1661,7 +1703,9 @@ function exportBackup() {
     examDay,
     mine,
     times,
-    user
+    user,
+    examHistory,
+    mistakeCounts
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1686,6 +1730,8 @@ function importBackup(input) {
       if (data.examDay !== undefined) { examDay = data.examDay; put('qdexam', examDay); }
       if (data.mine) { mine = data.mine; put('qdmine', mine); }
       if (data.times) { times = data.times; put('qdtime', times); }
+      if (data.examHistory) { examHistory = data.examHistory; put('qdhistory', examHistory); }
+      if (data.mistakeCounts) { mistakeCounts = data.mistakeCounts; put('qd_mcounts', mistakeCounts); }
       if (data.user) { user = data.user; put('qduser', user); }
       toast('تم استعادة النسخة الاحتياطية بنجاح!');
       account();
@@ -1775,7 +1821,7 @@ function profile() {
       </div>
       <div class="setting-row">
         <div>
-          <b>ميعاد اختبارك</b>
+          <b>موعد اختبارك</b>
           <br><small>لتحديث هدفك اليومي تلقائيًا.</small>
         </div>
         <input type="date" style="width:auto" min="${later(1)}" value="${examDay}" onchange="examDay=this.value;put('qdexam',examDay);profile()">
@@ -1915,19 +1961,48 @@ function heroCharactersSvg() {
   </div>`;
 }
 
+function shareResult(ok, total) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1080;
+  const x = c.getContext('2d');
+  x.fillStyle = '#2B1E12'; x.fillRect(0, 0, 1080, 1080);
+  x.textAlign = 'center'; x.direction = 'rtl';
+  const line = (t, y, size, color) => { x.fillStyle = color; x.font = `700 ${size}px 'Readex Pro', sans-serif`; x.fillText(t, 540, y); };
+  line('الزبده', 220, 110, '#F4B41A');
+  line('نتيجتي في القدرات الكمي', 420, 54, '#FFF9EC');
+  line(`${ar(ok)} من ${ar(total)}`, 660, 170, '#FFE680');
+  line('تقدر تغلبني؟', 870, 64, '#FFF9EC');
+  c.toBlob((b) => {
+    const file = new File([b], 'zubda-result.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = file.name; a.click();
+  });
+}
+
+function puzzleQ() {
+  const pool = BASE_QUESTIONS.filter((q) => !q.diagram);
+  return pool[Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / DAY) % pool.length];
+}
+function sharePuzzle() {
+  const q = puzzleQ();
+  const text = `لغز اليوم من الزبده 🧈\n${q.q}\n${q.opts.map((o, i) => `${LETTERS[i]}) ${o}`).join('\n')}`;
+  const url = location.href.split('#')[0];
+  window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`, '_blank');
+}
+const puzzleHtml = () => `<div class="box row"><div><b>لغز اليوم</b><br><small>سؤال جديد كل يوم</small></div>
+  <div class="row"><button class="main" onclick="start([puzzleQ().id])">حلّه</button><button onclick="sharePuzzle()">شارك على تليجرام</button></div></div>`;
+
 const card = (t, d) => `<div class="box"><h3>${t}</h3><div>${d}</div></div>`;
-const plans = () => `<div class="cols">
-  <div class="box"><h3>المجانية</h3><p>١٠ أسئلة بشرح فوري، من غير تسجيل.</p><a class="btn" href="#try">جرّب الآن</a></div>
-  <div class="box"><h3>الكاملة</h3><p>كل الأسئلة، الاختبار المحاكي، دفتر الأخطاء وتقرير المهارات.</p><p><b>السعر يُعلن قريبًا</b></p><a class="btn" href="#login">اشترك</a></div>
-</div>`;
+const plans = () => `<div class="box"><h3>كل شي مجاني حاليًا</h3><p>كل الأسئلة والاختبارات ودفتر الأخطاء متاحة لك.</p><a class="btn" href="#login">ابدأ التدريب</a></div>`;
 
 const PAGES = {
   home: () => `<div class="hero split">
     <div>
-      <h1>اعرف إنت بتغلط فين في الكمي، وذاكره</h1>
+      <h1>اعرف وين تغلط في الكمي، وذاكرها</h1>
       <p>تدريب على القدرات بشرح فوري وتقرير لكل مهارة.</p>
       <a class="btn" href="#try">جرّب ١٠ أسئلة مجانًا</a>
-      <a class="btn" href="#prices">الأسعار</a>
+      
     </div>
     <div>
       ${heroCharactersSvg()}
@@ -1938,31 +2013,32 @@ const PAGES = {
       </div>
     </div>
   </div>
+  ${puzzleHtml()}
   <h3>المميزات</h3>
   <div class="cols">
     ${card('شرح فوري', 'تلميح ثم حل مختصر لكل سؤال.')}
     ${card('اختبار بمؤقت', '٢٠ سؤالًا مع مسودة حل واستبعاد اختيارات.')}
     ${card('دفتر أخطاء ذكي', 'مراجعة متباعدة (١، ٣، ٧ أيام) لعدم تكرار الخطأ.')}
   </div>
-  <h3>تبدأ إزاي</h3>
+  <h3>كيف تبدأ؟</h3>
   <div class="cols">
     ${card('١. جرّب', 'حل الأسئلة المجانية فورًا.')}
     ${card('٢. تدرّب', 'ركّز على المهارة الأضعف لديك.')}
     ${card('٣. تابع', 'راقب دقتك وسلسلة أيامك.')}
   </div>
-  <h3>الأسعار</h3>${plans()}`,
+  ${plans()}`,
 
   courses: () => `<h3>تأسيس الكمي: المسار الكامل</h3>
     <div>${ar(allQuestions().length)} سؤالًا مقسمة على ${ar(SKILLS.length)} مهارات أساسية.</div>
     <div class="list">${SKILLS.map((sk) => `<div class="row"><b>${sk.name}</b><small>${ar(bySkill(sk.id).length)} أسئلة</small></div>`).join('')}</div>`,
 
-  prices: () => `<h3>الأسعار</h3>${plans()}`,
+  prices: () => `<h3>السعر</h3>${plans()}`,
 
   faq: () => `<h3>الأسئلة الشائعة</h3>
     ${[
-      ['هل أقدر أجرب قبل الاشتراك؟', 'أيوه، ١٠ أسئلة مجانية بشرح فوري من غير تسجيل.'],
-      ['هل يعمل على الموبايل وبدون إنترنت؟', 'أيوه، متجاوب مع الموبايل والكمبيوتر ويمكن تثبيته كتطبيق (PWA).'],
-      ['كيف أحافظ على تقدمي لو غيّرت جهازي؟', 'من صفحة «حسابي» تقدر تصدّر نسخة احتياطية وتستعيدها على أي جهاز تاني.']
+      ['هل الموقع مجاني؟', 'إيه، كل شي مجاني حاليًا، وتقدر تجرّب ١٠ أسئلة بدون تسجيل.'],
+      ['هل يعمل على الموبايل وبدون إنترنت؟', 'إيه، متجاوب مع الموبايل والكمبيوتر ويمكن تثبيته كتطبيق (PWA).'],
+      ['كيف أحافظ على تقدمي لو غيّرت جوالي؟', 'من صفحة «ملفي» تقدر تصدّر نسخة احتياطية وتستعيدها على أي جهاز ثاني.']
     ]
       .map(([q, a]) => `<details class="box"><summary>${q}</summary><div style="margin-top:8px">${a}</div></details>`)
       .join('')}`,
@@ -1977,11 +2053,11 @@ const PAGES = {
 
   contact: () => `<div class="box narrow">
     <h3>تواصل معنا</h3>
-    <p>لو عندك اقتراح، ملاحظة على سؤال، أو مشكلة تقنية، تقدر تبعتلنا رسالتك هنا:</p>
+    <p>لو عندك اقتراح، ملاحظة على سؤال، أو مشكلة تقنية، أرسلها لنا من هنا:</p>
     <input id="cname" placeholder="اسمك">
     <input id="cemail" type="email" placeholder="بريدك الإلكتروني">
     <textarea id="cmsg" placeholder="اكتب رسالتك..."></textarea>
-    <button class="main" onclick="toast('تم حفظ رسالتك محليًا! عند ربط البريد أو الخادم سيتم إرسالها تلقائيًا.')">إرسال</button>
+    <button class="main" onclick="sendContact()">إرسال</button>
   </div>`,
 
   privacy: () => `<div class="box narrow">
@@ -1999,6 +2075,84 @@ const PAGES = {
     <p>عند تفعيل الباقات المدفوعة، يحق للمشترك طلب استرجاع كامل المبلغ خلال ٧ أيام من تاريخ الاشتراك في حال وجود مشكلة تقنية لم يتم حلها.</p>
   </div>`
 };
+
+// ضع هنا رابط الاستقبال: https://wa.me/9665XXXXXXXX أو https://t.me/username
+const CONTACT_URL = '';
+function sendToTeam(text) {
+  const copy = () => navigator.clipboard ? navigator.clipboard.writeText(text).then(() => toast('انتسخت الرسالة، أرسلها لمشرف الموقع.'), () => toast('تعذّر النسخ.')) : toast('تعذّر النسخ.');
+  if (CONTACT_URL) {
+    if (!CONTACT_URL.includes('wa.me') && navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+    window.open(CONTACT_URL.includes('wa.me') ? `${CONTACT_URL}?text=${encodeURIComponent(text)}` : CONTACT_URL, '_blank');
+  } else if (navigator.share) navigator.share({ text }).catch(() => {});
+  else copy();
+}
+function sendContact() {
+  const v = (id) => document.getElementById(id).value.trim();
+  if (!v('cmsg')) return toast('اكتب رسالتك أول.');
+  sendToTeam(`رسالة من موقع الزبده\nالاسم: ${v('cname')}\nالبريد: ${v('cemail')}\n${v('cmsg')}`);
+}
+
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvt = e;
+  if (document.querySelector('.q-page')) return;
+  const b = document.createElement('button');
+  b.className = 'main';
+  b.textContent = 'ثبّت الزبده على جوالك';
+  b.style.cssText = 'position:fixed;bottom:84px;left:16px;z-index:20';
+  b.onclick = () => { installEvt.prompt(); b.remove(); };
+  document.body.appendChild(b);
+  setTimeout(() => b.remove(), 12000);
+});
+
+// تحدي السلسلة: أسئلة نصية متتالية لين أول غلطة
+let run = 0, runQ = null, runDeck = [];
+function streakGame() {
+  stop();
+  run = 0;
+  runDeck = shuffled(BASE_QUESTIONS.filter((q) => !q.diagram));
+  streakNext();
+}
+function streakNext() {
+  runQ = runDeck.pop();
+  if (!runQ) return streakEnd(true);
+  streakDraw();
+}
+function streakDraw(p) {
+  const answered = p !== undefined;
+  show(`<div class="narrow">
+    <div class="row"><b>السلسلة: ${ar(run)}</b><small>أفضل رقم لك: ${ar(load('qdbest', 0))}</small></div>
+    <div class="box q-card">${formatQuestionHtml(runQ.q)}</div>
+    <div class="opts">${runQ.opts.map((o, n) => `<button class="opt ${answered ? (n === runQ.ans ? 'ok' : n === p ? 'no' : '') : ''}" ${answered ? 'disabled' : `onclick="streakPick(${n})"`}><b>${LETTERS[n]}</b><span>${formatMath(o)}</span></button>`).join('')}</div>
+    ${answered && p !== runQ.ans ? `<div class="box hint">الحل: ${formatMath(runQ.exp)}</div><button class="main" onclick="streakEnd()">شوف نتيجتك</button>` : ''}
+    <button onclick="open_('dash')">خروج</button>
+  </div>`);
+}
+function streakPick(n) {
+  const ok = n === runQ.ans;
+  saveAnswer(runQ.id, ok);
+  if (ok) {
+    run++;
+    if (run > load('qdbest', 0)) put('qdbest', run);
+    butterBurst();
+    streakNext();
+  } else streakDraw(n);
+}
+function streakEnd(all) {
+  show(`<div class="box narrow"><h3>${all ? 'خلّصت كل الأسئلة!' : 'انتهت السلسلة'}</h3>
+    <p>جاوبت ${ar(run)} صح ورا بعض. أفضل رقم لك: ${ar(load('qdbest', 0))}</p>
+    <button class="main" onclick="streakGame()">مرة ثانية</button><button onclick="open_('dash')">الرئيسية</button></div>`);
+}
+
+const LAWS = [
+  ['النسب', ['النسبة المئوية = (الجزء ÷ الكل) × ١٠٠', 'نسبة التغير = (الفرق ÷ القيمة الأصلية) × ١٠٠']],
+  ['المتوسط والسرعة', ['المتوسط = مجموع القيم ÷ عددها', 'المسافة = السرعة × الزمن']],
+  ['الهندسة', ['مساحة المثلث = ½ × القاعدة × الارتفاع', 'مساحة الدائرة = ط × نق²', 'محيط الدائرة = ٢ × ط × نق', 'فيثاغورس: الوتر² = مجموع مربعي الضلعين (مثل ٣، ٤، ٥)', 'مجموع زوايا المضلع = (عدد الأضلاع − ٢) × ١٨٠°']],
+  ['الجبر والأعداد', ['س² − ص² = (س − ص)(س + ص)', '(س + ص)² = س² + ٢س ص + ص²', 'مجموع الأعداد من ١ إلى ن = ن(ن + ١) ÷ ٢']],
+  ['الساعة', ['الزاوية بين العقربين = الفرق المطلق بين ٣٠ × الساعة و٥٫٥ × الدقيقة، وإذا زادت عن ١٨٠° اطرحها من ٣٦٠°']]
+];
+const lawsHtml = () => LAWS.map(([t, l]) => `<div class="box"><h3>${t}</h3>${l.map((x) => `<p>${x}</p>`).join('')}</div>`).join('');
 
 function doLogin() {
   const name = (document.getElementById('uname').value || '').trim() || 'متدرب الزبده';
