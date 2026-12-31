@@ -249,6 +249,22 @@ function svgIcon(name) {
   return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 }
 
+const AVATARS = [
+  ['av1', 'نجم', '<polygon points="12 2 15 8.5 22 9.3 17 14 18.3 21 12 17.5 5.7 21 7 14 2 9.3 9 8.5"/>'],
+  ['av2', 'طموح', '<path d="M12 2l3 7h7l-5.5 4.2 2 6.8-6.5-4.3L5.5 20l2-6.8L2 9h7z"/><circle cx="12" cy="12" r="2"/>'],
+  ['av3', 'قلم', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'],
+  ['av4', 'تاج', '<path d="M3 18h18l-2-10-4.5 4L12 5l-2.5 7L5 8z"/>'],
+  ['av5', 'درع', '<path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/>'],
+  ['av6', 'مصباح', '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2z"/>'],
+  ['av7', 'بوصلة', '<circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5"/>'],
+  ['av8', 'هدف', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>']
+];
+
+function avatarSvg(id, size = 36) {
+  const found = AVATARS.find((a) => a[0] === id) || AVATARS[0];
+  return `<span class="avatar-badge" style="width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" width="${Math.round(size * 0.6)}" height="${Math.round(size * 0.6)}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${found[2]}</svg></span>`;
+}
+
 // إدارة الوضع الليلي
 function applyTheme(t) {
   theme = t;
@@ -723,7 +739,10 @@ function dash() {
 
     <section class="today">
       <div class="row">
-        <h3>مرحبًا${user && user.name ? '، ' + user.name : ''}</h3>
+        <div class="row">
+          ${avatarSvg((user && user.avatar) || 'av1', 40)}
+          <h3>مرحبًا${user && user.name ? '، ' + user.name : ''}</h3>
+        </div>
         ${days > 0 ? `<span class="badge medium">باقي على اختبارك ${ar(days)} يوم</span>` : ''}
       </div>
       ${butterBar(n, goal)}
@@ -2053,6 +2072,46 @@ function weeklyComparisonHtml() {
   </div>`;
 }
 
+let editAvatar = null;
+function editProfileCardHtml() {
+  const curName = (user && user.name) || '';
+  const curBio = (user && user.bio) || '';
+  const curAv = editAvatar || (user && user.avatar) || 'av1';
+  return `<div class="box">
+    <h3>تعديل البروفايل</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+      <div>
+        <small style="display:block;margin-bottom:6px">اختر أيقونتك</small>
+        <div class="avatar-grid">
+          ${AVATARS.map(([id, label]) => `<button type="button" class="avatar-pick ${curAv === id ? 'on' : ''}" onclick="editAvatar='${id}';profile()">${avatarSvg(id, 34)}<span>${label}</span></button>`).join('')}
+        </div>
+      </div>
+      <label>الاسم<input id="prof-name" maxlength="40" value="${clean(curName)}" placeholder="اسمك الذي يظهر في الليدر بورد"></label>
+      <label>هدفك / نبذة قصيرة<input id="prof-bio" maxlength="100" value="${clean(curBio)}" placeholder="مثال: هدفي +٩٥ في القدرات"></label>
+      <button class="main" onclick="saveMyProfile('${curAv}')">حفظ التعديلات</button>
+    </div>
+  </div>`;
+}
+
+async function saveMyProfile(av) {
+  const name = (document.getElementById('prof-name').value || '').trim();
+  const bio = (document.getElementById('prof-bio').value || '').trim();
+  try {
+    if (typeof updateMyProfile === 'function') {
+      await updateMyProfile(name, av, bio);
+    } else {
+      if (name.length < 2) return toast('اكتب اسمًا لا يقل عن حرفين.');
+      user = { ...(user || {}), name: clean(name), avatar: av, bio: clean(bio) };
+      put('qduser', user);
+    }
+    editAvatar = null;
+    toast('تم تحديث بيانات البروفايل بنجاح!');
+    profile();
+  } catch (e) {
+    toast(e.message || 'تعذر حفظ التعديلات.');
+  }
+}
+
 function profile() {
   stop();
   const totalSolved = Object.keys(done).length;
@@ -2094,6 +2153,7 @@ function profile() {
     </div>
 
     ${syncHtml()}
+    ${editProfileCardHtml()}
 
     <div class="box">
       <h3>الإعدادات</h3>
@@ -2212,6 +2272,7 @@ async function loadLeaderboardView() {
                   (r) => `<div class="lb-row ${r.is_me ? 'me' : ''}">
                   <div class="row">
                     <span class="lb-rank ${r.rank <= 3 ? 'r' + r.rank : ''}">${ar(r.rank)}</span>
+                    ${avatarSvg(r.avatar || 'av1', 34)}
                     <div>
                       <b>${clean(r.name)}</b> <small dir="ltr">ZB-${r.student_no || '—'}</small>
                       ${r.streak > 0 ? `<br><small>ستريك: ${ar(r.streak)} يوم</small>` : ''}
@@ -2341,6 +2402,7 @@ async function openGroupView(groupId) {
           return `<div class="lb-row ${m.is_me ? 'me' : ''}">
             <div class="row">
               <span class="dot ${dotClass}"></span>
+              ${avatarSvg(m.avatar || 'av1', 34)}
               <div>
                 <b>${clean(m.name)}</b> <small dir="ltr">ZB-${m.student_no || '—'}</small>
                 <br><small>${statusTxt}</small>

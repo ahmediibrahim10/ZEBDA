@@ -125,7 +125,12 @@ async function cloudInit() {
     }
     profile_ = p.data;
     if (profile_) {
-      user = { name: safe(profile_.name) || 'طالب', email: safe(profile_.email) };
+      user = {
+        name: safe(profile_.name) || 'طالب',
+        email: safe(profile_.email),
+        avatar: safe(profile_.avatar) || 'av1',
+        bio: safe(profile_.bio) || ''
+      };
       put('qduser', user);
     }
   }
@@ -194,21 +199,54 @@ async function signOut() {
   location.reload();
 }
 
+async function updateMyProfile(name, avatar, bio) {
+  const cleanName = safe(String(name || '').trim()).slice(0, 40);
+  const cleanBio = safe(String(bio || '').trim()).slice(0, 100);
+  const cleanAv = /^av[1-8]$/.test(avatar) ? avatar : 'av1';
+  if (cleanName.length < 2) throw new Error('اكتب اسمًا لا يقل عن حرفين.');
+
+  if (sb && account_) {
+    const { data, error } = await sb.rpc('update_my_profile', {
+      p_name: cleanName,
+      p_avatar: cleanAv,
+      p_bio: cleanBio
+    });
+    if (error) throw error;
+    if (profile_) {
+      profile_.name = data.name;
+      profile_.avatar = data.avatar;
+      profile_.bio = data.bio;
+    }
+  }
+  user = {
+    name: cleanName,
+    email: (user && user.email) || (account_ && account_.email) || '',
+    avatar: cleanAv,
+    bio: cleanBio
+  };
+  put('qduser', user);
+}
+
 function syncHtml() {
   if (!sb || !account_) return '';
   const paid = profile_ && profile_.paid_until >= new Date().toISOString().slice(0, 10);
   const adminBtn = isAdmin()
     ? `<button class="main" onclick="location.href='admin.html'">دخول لوحة الإدارة</button>`
     : '';
+  const av = typeof avatarSvg === 'function' ? avatarSvg(profile_?.avatar || 'av1', 52) : '';
   return `<div class="box">
     <div class="row">
-      <h3>حسابي</h3>
+      <div class="row">
+        ${av}
+        <div>
+          <h3 style="margin:0">${safe(profile_?.name) || '—'}</h3>
+          <small dir="ltr" style="user-select:all">${studentId(profile_) || '—'} · ${safe(account_.email)}</small>
+        </div>
+      </div>
       ${isAdmin() ? '<span class="badge easy">أدمن</span>' : ''}
     </div>
-    <p>الاسم: <b>${safe(profile_?.name) || '—'}</b></p>
-    <p>رقم الطالب: <b dir="ltr" style="user-select:all">${studentId(profile_) || '—'}</b></p>
-    <p>البريد: <span dir="ltr">${safe(account_.email)}</span></p>
-    <p>الاشتراك: ${paid ? 'مفعّل حتى ' + safe(profile_.paid_until) : 'مجاني'}</p>
+    ${profile_?.bio ? `<p style="margin:8px 0 4px;color:var(--mute)">${safe(profile_.bio)}</p>` : ''}
+    <p style="margin:8px 0">الاشتراك: ${paid ? 'مفعّل حتى ' + safe(profile_.paid_until) : 'مجاني'}</p>
     <div class="row">
       ${adminBtn}
       <button onclick="signOut()">تسجيل الخروج</button>
