@@ -1,6 +1,11 @@
 // الحسابات ومزامنة التقدم والإحصاءات
 const SYNC_KEYS = ['qd2', 'qdrev', 'qdlog', 'qdflag', 'qdexam', 'qdmine', 'qdtime', 'qdhistory', 'qd_mcounts', 'qdbest'];
 let account_ = null;
+let profile_ = null;
+let signedIn = false;
+let signupMode = false;
+const safe = (s) => String(s ?? '').replace(/[<>&"']/g, '');
+const studentId = (p) => (p && p.student_no ? 'ZB-' + p.student_no : '');
 let syncTimer = null;
 
 function sendEvent(type, qid, ok) {
@@ -29,10 +34,37 @@ function clearLocal() {
   [...SYNC_KEYS, 'qd_synced', 'qd_owner'].forEach((k) => localStorage.removeItem(k));
 }
 
+function authPage() {
+  return `<div class="box narrow"><h3>${signupMode ? 'إنشاء حساب جديد' : 'تسجيل الدخول'}</h3>
+    ${signupMode ? '<input id="a-name" placeholder="الاسم" autocomplete="name">' : ''}
+    <input id="a-email" type="email" dir="ltr" placeholder="البريد الإلكتروني" autocomplete="email">
+    <input id="a-pass" type="password" dir="ltr" placeholder="كلمة السر (٦ أحرف على الأقل)">
+    <label><input type="checkbox" onchange="document.getElementById('a-pass').type = this.checked ? 'text' : 'password'"> إظهار كلمة السر</label>
+    <button class="main" onclick="authSubmit()">${signupMode ? 'إنشاء الحساب' : 'دخول'}</button>
+    <button onclick="signupMode = !signupMode; route()">${signupMode ? 'عندي حساب' : 'حساب جديد'}</button></div>`;
+}
+function guard() {
+  if (!signedIn && location.hash === '#app') location.hash = 'login';
+  if (signedIn && location.hash === '#login') location.hash = 'app';
+}
+
 async function cloudInit() {
   if (!sb) return;
+  PAGES.login = authPage;
   const { data } = await sb.auth.getSession();
   account_ = data.session ? data.session.user : null;
+  signedIn = Boolean(account_);
+  addEventListener('hashchange', guard);
+  guard();
+  if (!signedIn && location.hash === '#login') route();
+  if (account_) {
+    const p = await sb.from('profiles').select('*').eq('id', account_.id).maybeSingle();
+    profile_ = p.data;
+    if (profile_) {
+      user = { name: safe(profile_.name) || 'طالب', email: safe(profile_.email) };
+      put('qduser', user);
+    }
+  }
   if (account_) {
     const owner = localStorage.getItem('qd_owner');
     if (owner && owner !== account_.id) clearLocal(); // تقدم طالب آخر على نفس الجهاز
@@ -57,27 +89,38 @@ async function cloudInit() {
   );
 }
 
-async function authSubmit(isNew) {
-  const email = document.getElementById('a-email').value.trim();
-  const password = document.getElementById('a-pass').value;
-  const { data, error } = isNew ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
-  if (error) return toast(isNew ? 'تعذر إنشاء الحساب. كلمة السر ٦ أحرف على الأقل.' : 'الإيميل أو كلمة السر غير صحيحة.');
-  if (!data.session) return toast('افتح رسالة التأكيد في بريدك ثم سجّل الدخول.');
+async function authSubmit() {
+  const val = (id) => (document.getElementById(id) || {}).value || '';
+  const email = val('a-email').trim();
+  const password = val('a-pass');
+  const name = safe(val('a-name').trim());
+  if (signupMode && !name) return toast('اكتب اسمك.');
+  if (!email || password.length < 6) return toast('اكتب الإيميل وكلمة سر من ٦ أحرف على الأقل.');
+  const { data, error } = signupMode
+    ? await sb.auth.signUp({ email, password, options: { data: { name } } })
+    : await sb.auth.signInWithPassword({ email, password });
+  if (error) return toast(signupMode ? 'تعذر إنشاء الحساب. ربما الإيميل مسجل.' : 'الإيميل أو كلمة السر غير صحيحة.');
+  if (!data.session) return toast('أكّد بريدك ثم سجّل الدخول.');
+  location.hash = 'app';
   location.reload();
 }
 async function signOut() {
   await cloudSave();
   await sb.auth.signOut();
   clearLocal();
+  localStorage.removeItem('qduser');
+  location.hash = 'login';
   location.reload();
 }
 function syncHtml() {
-  if (!sb) return '';
-  if (account_) return `<div class="box"><h3>حسابك</h3><p dir="ltr">${account_.email.replace(/[<>&]/g, '')}</p><button onclick="signOut()">تسجيل الخروج</button></div>`;
-  return `<div class="box"><h3>حسابك</h3>
-    <input id="a-email" type="email" dir="ltr" placeholder="الإيميل">
-    <input id="a-pass" type="password" dir="ltr" placeholder="كلمة السر">
-    <button class="main" onclick="authSubmit(false)">دخول</button> <button onclick="authSubmit(true)">حساب جديد</button></div>`;
+  if (!sb || !account_) return '';
+  const paid = profile_ && profile_.paid_until >= new Date().toISOString().slice(0, 10);
+  return `<div class="box"><h3>حسابي</h3>
+    <p>الاسم: <b>${safe(profile_?.name) || '—'}</b></p>
+    <p>رقم الطالب: <b dir="ltr" style="user-select:all">${studentId(profile_) || '—'}</b></p>
+    <p>البريد: <span dir="ltr">${safe(account_.email)}</span></p>
+    <p>الاشتراك: ${paid ? 'مفعّل حتى ' + safe(profile_.paid_until) : 'مجاني'}</p>
+    <button onclick="signOut()">تسجيل الخروج</button></div>`;
 }
 
 addEventListener('load', cloudInit);

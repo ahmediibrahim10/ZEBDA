@@ -14,12 +14,26 @@ async function start() {
 }
 
 async function students(search = '') {
-  let req = sb.from('profiles').select('*', { count: 'exact' }).order('created_at', { ascending: false }).limit(100);
-  if (search) req = req.ilike('email', `%${search}%`);
+  let req = sb.from('profiles').select('*', { count: 'exact' }).order('student_no', { ascending: false }).limit(100);
+  const q = search.trim();
+  const no = q.match(/^(?:zb-?)?(\d+)$/i);
+  if (no) req = req.eq('student_no', no[1]);
+  else if (q) req = req.ilike(q.includes('@') ? 'email' : 'name', `%${q}%`);
   const { data, count, error } = await req;
   if (error) return say(error.message);
-  $('view').innerHTML = `<p>عدد الحسابات: ${count}</p><input id="s" placeholder="بحث بالإيميل" onchange="students(this.value)">` +
-    table(['الإيميل', 'مشترك حتى', 'تفعيل'], data.map((u) => [esc(u.email), esc(u.paid_until || '—'),
+  const prog = await sb.from('user_progress').select('user_id,data,updated').in('user_id', data.map((u) => u.id));
+  const by = Object.fromEntries((prog.data || []).map((p) => [p.user_id, p]));
+  const info = (id) => {
+    let v = [];
+    try {
+      v = Object.values(JSON.parse(by[id].data.qd2 || '{}'));
+    } catch (e) {}
+    const ok = v.filter((x) => x === 1).length;
+    return [v.length, v.length ? Math.round((100 * ok) / v.length) + '%' : '—', by[id] ? by[id].updated.slice(0, 10) : '—'];
+  };
+  $('view').innerHTML = `<p>عدد الحسابات: ${count}</p><input id="s" placeholder="بحث: ZB-1001 أو اسم أو إيميل" onchange="students(this.value)">` +
+    table(['الرقم', 'الاسم', 'الإيميل', 'محلول', 'الدقة', 'آخر نشاط', 'مشترك حتى', 'تفعيل'], data.map((u) => [
+      'ZB-' + u.student_no, esc(u.name || '—'), esc(u.email), ...info(u.id), esc(u.paid_until || '—'),
       `<button onclick="grant('${u.id}',30)">+شهر</button> <button onclick="grant('${u.id}',0)">إلغاء</button>`]));
 }
 async function grant(id, days) {
