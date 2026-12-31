@@ -2227,7 +2227,8 @@ async function loadLeaderboardView() {
       ${motivation}
     `;
   } catch (e) {
-    box.innerHTML = `<div class="box"><small>تأكد من تشغيل ملف community_setup.sql في Supabase لتفعيل الليدر بورد.</small></div>`;
+    console.error(e);
+    box.innerHTML = `<div class="box"><small>تعذر تحميل الليدر بورد: ${clean(e?.message || '')}</small></div>`;
   }
 }
 
@@ -2274,7 +2275,8 @@ async function loadGroupsListView() {
       }
     `;
   } catch (e) {
-    box.innerHTML = `<div class="box"><small>تأكد من تشغيل ملف community_setup.sql في Supabase لتفعيل الجروبات.</small></div>`;
+    console.error(e);
+    box.innerHTML = `<div class="box"><small>تعذر تحميل الجروبات: ${clean(e?.message || '')}</small></div>`;
   }
 }
 

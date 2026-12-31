@@ -205,13 +205,15 @@ async function deleteAccount(id, email) {
   if (!confirm(`تحذير: سيتم حذف الحساب (${email}) وجميع بياناته نهائيًا من الموقع. هل أنت متأكد؟`)) return;
   const { error } = await sb.rpc('delete_user_account', { target_id: id });
   if (error) {
-    if (error.message && error.message.includes('delete_user_account')) {
-      toast('يرجى تشغيل ملف admin_delete_user.sql في Supabase أولًا لتفعيل حذف الحسابات.');
-    } else {
-      toast(error.message);
-    }
+    console.error('delete_user_account error:', error);
+    const msg = error.message && error.message.includes('delete_user_account')
+      ? 'يرجى تشغيل ملف admin_delete_user.sql في Supabase SQL Editor أولًا.'
+      : 'تعذر حذف الحساب: ' + (error.message || 'خطأ غير معروف');
+    say(msg);
+    toast(msg);
     return;
   }
+  say(`تم حذف الحساب (${email}) نهائيًا.`);
   toast('تم حذف الحساب نهائيًا.');
   students();
 }

@@ -102,7 +102,27 @@ async function cloudInit() {
   guard();
   if (!signedIn && location.hash === '#login') route();
   if (account_) {
+    // التحقق من السيرفر أن الحساب ما زال موجودًا ولم يُحذف
+    const { data: uCheck, error: uErr } = await sb.auth.getUser();
+    if (uErr || !uCheck?.user) {
+      await sb.auth.signOut();
+      clearLocal();
+      localStorage.removeItem('qduser');
+      account_ = null;
+      signedIn = false;
+      location.hash = 'login';
+      return location.reload();
+    }
     const p = await sb.from('profiles').select('*').eq('id', account_.id).maybeSingle();
+    if (!p.error && !p.data) {
+      await sb.auth.signOut();
+      clearLocal();
+      localStorage.removeItem('qduser');
+      account_ = null;
+      signedIn = false;
+      location.hash = 'login';
+      return location.reload();
+    }
     profile_ = p.data;
     if (profile_) {
       user = { name: safe(profile_.name) || 'طالب', email: safe(profile_.email) };
