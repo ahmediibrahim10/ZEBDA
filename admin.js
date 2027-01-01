@@ -141,7 +141,7 @@ async function students() {
 
     <div class="box">
       <div class="row" style="margin-bottom:10px">
-        <input id="s-search" style="flex:1;min-width:220px" placeholder="بحث: ZB-1001 أو الاسم أو اسم المستخدم" value="${esc(studentSearch)}" onchange="studentSearch=this.value;students()">
+        <input id="s-search" style="flex:1;min-width:220px" placeholder="بحث: ZB-1001 أو الاسم أو البريد" value="${esc(studentSearch)}" onchange="studentSearch=this.value;students()">
         <div class="filters">
           ${[
             ['all', 'الكل'],
@@ -156,7 +156,7 @@ async function students() {
       ${
         filtered.length
           ? table(
-              ['الرقم', 'الاسم واسم المستخدم', 'محلول', 'الدقة', 'آخر نشاط', 'الخطة', 'إدارة الاشتراك والصلاحية'],
+              ['الرقم', 'الاسم والبريد', 'محلول', 'الدقة', 'آخر نشاط', 'الخطة', 'إدارة الاشتراك والصلاحية'],
               filtered.map((u) => [
                 '<b dir="ltr">ZB-' + (u.student_no || '—') + '</b>',
                 `<b>${esc(u.name || '—')}</b><br><small dir="ltr">${esc(loginName(u.email))}</small>`,
