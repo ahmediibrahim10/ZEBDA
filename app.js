@@ -70,8 +70,8 @@ let autoMistakes = localStorage.getItem('qd_auto_mistakes') === '1';
 let user = load('qduser', null);
 let theme = localStorage.getItem('qdtheme') || 'auto';
 
-// حذف تقدم الأسئلة المصورة المحذوفة (q204 فأكثر)
-const isGone = (id) => /^q\d+$/.test(id) && +String(id).slice(1) > 203;
+// حذف تقدم أسئلة البنك القديم المحذوفة (أسئلة السحابة تبدأ بـ p ولا تتأثر)
+const isGone = (id) => /^[qn]\d+$/.test(id) && !BASE_QUESTIONS.some((q) => q.id === id);
 function purgeRemoved() {
   [['qd2', done], ['qdrev', rev], ['qdtime', times], ['qd_mcounts', mistakeCounts]].forEach(([key, obj]) => {
     const old = Object.keys(obj || {}).filter(isGone);
@@ -82,6 +82,8 @@ function purgeRemoved() {
     flags = flags.filter((id) => !isGone(id));
     put('qdflag', flags);
   }
+  const run_ = load('qdexam_run', null);
+  if (run_ && (run_.list || []).some(isGone)) localStorage.removeItem('qdexam_run');
 }
 
 // طريقة سريعة حسب نوع السؤال
@@ -298,12 +300,16 @@ applyTheme(theme);
 // تقسيم «أقسام المذكرات» لمجموعات من ٤٠ سؤالًا بنفس ترتيبها (المعرفات لا تتغير)
 const GROUP_SKILL = 8;
 const GROUP_SIZE = 40;
-BASE_QUESTIONS.filter((q) => q.skill === GROUP_SKILL).forEach((q, i) => (q.group = Math.floor(i / GROUP_SIZE) + 1));
+function assignGroups() {
+  BASE_QUESTIONS.filter((q) => q.skill === GROUP_SKILL).forEach((q, i) => (q.group = Math.floor(i / GROUP_SIZE) + 1));
+}
+assignGroups();
 let groupsOpen = false;
 const skillName = (q) => (q.group ? `مذكرات · مجموعة ${ar(q.group)}` : (SKILLS[q.skill] || SKILLS[0]).name);
 
 function groupsHtml() {
   const qs = bySkill(GROUP_SKILL);
+  if (!qs.length) return '';
   const nums = [...new Set(qs.map((q) => q.group).filter(Boolean))];
   return `<details class="box" ${groupsOpen ? 'open' : ''} ontoggle="groupsOpen=this.open">
     <summary><b>أقسام المذكرات</b> <small>${ar(qs.length)} سؤال في ${ar(nums.length)} مجموعة</small></summary>
@@ -707,8 +713,11 @@ function planHtml() {
   </div>`;
 }
 
+const emptyBox = () => `<div class="box"><h3>الأسئلة قريبًا</h3><p>نجهّز لك أسئلة جديدة، ارجع لنا بعد شوي.</p></div>`;
+
 function dash() {
   stop();
+  if (!allQuestions().length) return show(emptyBox());
   const placed = !!localStorage.getItem('qdplace');
   const savedExam = load('qdexam_run', null);
   const hasSavedExam = savedExam && (savedExam.end > Date.now() || savedExam.end === 0 || savedExam.inBreak);
@@ -783,7 +792,9 @@ function study(sub) {
   const validFlags = flags.filter((id) => getQ(id));
 
   let bodyHtml = '';
-  if (studyTab === 'laws') {
+  if (studyTab === 'skills' && !allQuestions().length) {
+    bodyHtml = emptyBox();
+  } else if (studyTab === 'laws') {
     bodyHtml = lawsHtml();
   } else if (studyTab === 'skills') {
     const activeSkillsCount = SKILLS.filter((sk) => sk.id !== GROUP_SKILL && bySkill(sk.id).length).length;
@@ -812,7 +823,7 @@ function study(sub) {
       <div class="box">
         <div class="row">
           <h3>تسريبات اليوم</h3>
-          <span class="badge easy">تحديث ${today()}</span>
+          <span class="badge easy">${ar(qs.length)} سؤال</span>
         </div>
         <p style="margin:8px 0;color:var(--mute)">أحدث الأسئلة اليومية المختارة للتدريب السريع (${ar(qs.length)} أسئلة).</p>
         <div class="dash-actions">
@@ -1637,8 +1648,8 @@ function report() {
     ${retryIds.length ? `<div class="box hint">
       <h3>خلاصة الاختبار</h3>
       ${levels.length && levels[0][1].ok < levels[0][1].n ? `<p>أضعف مهارة: <b>${levels[0][0]}</b></p>` : ''}
-      ${res.some((r) => r.sec > 60) ? `<p>أسئلة أخدت وقت طويل: ${res.map((r, n) => (r.sec > 60 ? `سؤال ${ar(n + 1)} (${ar(r.sec)} ث)` : '')).filter(Boolean).join('، ')}</p>` : ''}
-      <button class="main" onclick="start(${JSON.stringify(retryIds).replace(/"/g, "'")})">اتدرب على دول (${ar(retryIds.length)})</button>
+      ${res.some((r) => r.sec > 60) ? `<p>أسئلة أخذت وقت طويل: ${res.map((r, n) => (r.sec > 60 ? `سؤال ${ar(n + 1)} (${ar(r.sec)} ث)` : '')).filter(Boolean).join('، ')}</p>` : ''}
+      <button class="main" onclick="start(${JSON.stringify(retryIds).replace(/"/g, "'")})">تدرّب على هذي (${ar(retryIds.length)})</button>
     </div>` : ''}
 
     ${levelHtml}
@@ -1722,6 +1733,7 @@ function launchCustomExam() {
 
 function intro() {
   stop();
+  if (!allQuestions().length) return show(emptyBox());
   const saved = load('qdexam_run', null);
   const hasSaved = saved && (saved.end > Date.now() || saved.end === 0 || saved.inBreak);
   const challengeDone = localStorage.getItem('qdchallenge_day') === today();
@@ -1885,7 +1897,10 @@ function importBackup(input) {
 }
 
 function getDailyLeaks() {
-  const customLeaks = mine.filter((q) => q.isLeak || q.addedDate === today()).map((q) => q.id);
+  const customLeaks = allQuestions()
+    .filter((q) => q.skill === 9 || q.isLeak)
+    .map((q) => q.id)
+    .reverse();
   return [...new Set(customLeaks)];
 }
 
@@ -2626,7 +2641,7 @@ function sharePuzzle() {
   const url = location.href.split('#')[0];
   window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`, '_blank');
 }
-const puzzleHtml = () => `<div class="box row"><div><b>لغز اليوم</b><br><small>سؤال جديد كل يوم</small></div>
+const puzzleHtml = () => !puzzleQ() ? '' : `<div class="box row"><div><b>لغز اليوم</b><br><small>سؤال جديد كل يوم</small></div>
   <div class="row"><button class="main" onclick="start([puzzleQ().id])">حلّه</button><button onclick="sharePuzzle()">شارك على تليجرام</button></div></div>`;
 
 const card = (t, d) => `<div class="box"><h3>${t}</h3><div>${d}</div></div>`;
@@ -2642,11 +2657,11 @@ const PAGES = {
     </div>
     <div>
       ${heroCharactersSvg()}
-      <div class="box" style="margin-top:14px">
+      ${BASE_QUESTIONS.length ? `<div class="box" style="margin-top:14px">
         <small>${SKILLS[BASE_QUESTIONS[0].skill].name}</small>
         <h2>${formatQuestionHtml(BASE_QUESTIONS[0].q)}</h2>
         ${renderOpts(BASE_QUESTIONS[0], BASE_QUESTIONS[0].ans, true, false)}
-      </div>
+      </div>` : ''}
     </div>
   </div>
   ${puzzleHtml()}
@@ -2746,6 +2761,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 let run = 0, runQ = null, runDeck = [];
 function streakGame() {
   stop();
+  if (!BASE_QUESTIONS.some((q) => !q.diagram)) return toast('الأسئلة قريبًا.');
   run = 0;
   runDeck = shuffled(BASE_QUESTIONS.filter((q) => !q.diagram));
   streakNext();
@@ -2814,7 +2830,8 @@ function route() {
     }
     return open_('dash');
   }
-  if (h === 'try') return start(['q1', 'q5', 'q14', 'q18', 'q45', 'q17', 'q34', 'q10', 'q25', 'q40']);
+  if (h === 'try' && BASE_QUESTIONS.length) return start(shuffled(BASE_QUESTIONS).slice(0, 10).map((q) => q.id));
+  if (h === 'try') return show(emptyBox(), 'try');
   const pg = PAGES[h] ? h : 'home';
   show(PAGES[pg](), pg);
 }

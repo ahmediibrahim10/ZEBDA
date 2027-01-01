@@ -1304,3 +1304,6 @@ main h3 + .cols > .box { border-radius: 28px 10px 28px 10px; }
 }
 /* تبويبات لوحة الإدارة على الشاشات الضيقة */
 .admin-wrap .seg-tabs button{min-width:0;white-space:normal;line-height:1.4}
+
+/* مسافة بين اسم المهارة وعدد الأسئلة */
+.view .list > .row, .list > .row { justify-content: space-between; gap: 12px; }

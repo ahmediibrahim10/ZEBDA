@@ -100,18 +100,42 @@ function authPage() {
     ${signupMode ? `<div class="auth-field"><label for="a-name">الاسم</label><input id="a-name" placeholder="مثال: أحمد محمد" autocomplete="name" required></div>` : ''}
     <div class="auth-field">
       <label for="a-user">البريد الإلكتروني</label>
-      <input id="a-user" ${signupMode ? '' : 'readonly onfocus="this.readOnly=false"'} type="${signupMode ? 'email' : 'text'}" dir="ltr" placeholder="student@example.com" autocomplete="${signupMode ? 'email' : 'off'}" autocapitalize="none" spellcheck="false" required>
+      <input id="a-user" type="${signupMode ? 'email' : 'text'}" dir="ltr" placeholder="student@example.com" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     </div>
     <div class="auth-field">
       <label for="a-pass">كلمة السر</label>
       <div class="auth-pass">
-        <input id="a-pass" ${signupMode ? '' : 'readonly onfocus="this.readOnly=false"'} type="${showAuthPass ? 'text' : 'password'}" dir="ltr" placeholder="٦ أحرف على الأقل" autocomplete="new-password" minlength="6" required ${signupMode ? 'oninput="updatePassMeter(this.value)"' : ''}>
+        <input id="a-pass" type="${showAuthPass ? 'text' : 'password'}" dir="ltr" placeholder="٦ أحرف على الأقل" autocomplete="${signupMode ? 'new-password' : 'current-password'}" minlength="6" required ${signupMode ? 'oninput="updatePassMeter(this.value)"' : ''}>
         <button type="button" onclick="toggleAuthPass(this)">${showAuthPass ? 'إخفاء' : 'إظهار'}</button>
       </div>
       ${signupMode ? `<div class="auth-meter"><i id="auth-meter-bar"></i></div><small id="auth-meter-txt">قوة كلمة المرور: ضعيفة</small>` : ''}
     </div>
     <button class="main" type="submit">${signupMode ? 'إنشاء الحساب' : 'دخول'}</button>
+    ${signupMode ? '' : '<button type="button" onclick="forgotPass()">نسيت كلمة السر؟</button>'}
   </form>`;
+}
+
+async function forgotPass() {
+  const email = (document.getElementById('a-user').value || '').trim().toLowerCase();
+  if (!sb) return toast('الاتصال بخدمة الحسابات غير متاح حاليًا.');
+  if (!email.includes('@')) return toast('اكتب بريدك الإلكتروني أول.');
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] });
+  toast(error ? 'تعذر إرسال الرابط، حاول بعد شوي.' : 'إذا كان البريد مسجلًا بيوصلك رابط تغيير كلمة السر.');
+}
+
+const resetPage = () => `<div class="box narrow">
+  <h3>كلمة سر جديدة</h3>
+  <input id="new-pass" type="password" dir="ltr" autocomplete="new-password" placeholder="٦ أحرف على الأقل">
+  <button class="main" onclick="saveNewPass()">حفظ</button>
+</div>`;
+
+async function saveNewPass() {
+  const password = document.getElementById('new-pass').value;
+  if (password.length < 6) return toast('كلمة السر ٦ أحرف على الأقل.');
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) return toast('تعذر تغيير كلمة السر. اطلب رابطًا جديدًا.');
+  location.hash = 'app';
+  location.reload();
 }
 
 function guard() {
@@ -125,6 +149,11 @@ async function cloudInit() {
   const { data } = await sb.auth.getSession();
   account_ = data.session ? data.session.user : null;
   signedIn = Boolean(account_);
+  if (IS_RECOVERY && account_) {
+    PAGES.reset = resetPage;
+    location.hash = 'reset';
+    return;
+  }
   addEventListener('hashchange', guard);
   guard();
   if (!signedIn && location.hash === '#login') route();
@@ -188,6 +217,7 @@ async function cloudInit() {
       BASE_QUESTIONS.push({ id, skill: r.skill, q: r.q, opts: r.opts, ans: r.ans, exp: r.exp, diff: r.diff, diagram: null });
     }
   });
+  assignGroups();
   // تحديث الواجهة إذا لم يكن المستخدم في منتصف جلسة سؤال
   if (typeof list !== 'undefined' && !list.length) {
     if (typeof inside !== 'undefined' && inside) open_(tab);
@@ -234,15 +264,15 @@ async function authSubmit() {
       if (/database error/i.test(raw)) {
         message = 'تعذر حفظ بيانات الحساب في قاعدة البيانات. تواصل مع الإدارة.';
       } else if (/invalid login credentials/i.test(raw)) {
-        message = 'الإيميل أو كلمة السر غير صحيحة.';
+        message = 'البريد أو كلمة السر غير صحيحة.';
       } else if (/already registered|already exists|user.*exists/i.test(raw) || /user_already_exists|email_exists|identity_already_exists/i.test(code)) {
-        message = 'الإيميل ده مسجل بالفعل. جرّب تسجيل الدخول.';
+        message = 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.';
       } else if (/weak password|password.*(short|characters|length)/i.test(raw) || /weak_password/i.test(code)) {
         message = 'كلمة السر ضعيفة. استخدم كلمة سر أطول من ٦ أحرف.';
       } else if (/signup.*disabled|signups.*disabled/i.test(raw) || /signup_disabled/i.test(code)) {
         message = 'إنشاء الحسابات متوقف حاليًا من إعدادات الخدمة.';
       } else if (/rate limit|too many requests/i.test(raw) || /over_email_send_rate_limit|over_request_rate_limit/i.test(code)) {
-        message = 'محاولات كثيرة في وقت قصير. استنى شوية وجرب تاني.';
+        message = 'محاولات كثيرة في وقت قصير. انتظر شوي وجرّب مرة ثانية.';
       } else if (/invalid email/i.test(raw)) {
         message = 'صيغة البريد الإلكتروني غير صحيحة.';
       } else {
