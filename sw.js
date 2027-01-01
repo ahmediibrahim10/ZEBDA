@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zubda-v27';
+const CACHE_NAME = 'zubda-v28';
 const ASSETS = [
   './',
   './index.html',
@@ -14,7 +14,7 @@ const ASSETS = [
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS.filter((a) => a !== './config.js')))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
   self.skipWaiting();
 });
@@ -31,13 +31,6 @@ self.addEventListener('activate', (e) => {
 // الشبكة أولًا حتى تصل التحديثات، والكاش عند انقطاع الإنترنت
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
-  const isConfig = e.request.url.endsWith('/config.js');
-  if (isConfig) {
-    e.respondWith(
-      fetch(e.request, { cache: 'no-store' }).catch(() => new Response('', { status: 503, statusText: 'Offline' }))
-    );
-    return;
-  }
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })
       .then((res) => {

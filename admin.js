@@ -169,7 +169,7 @@ async function students() {
                   <button onclick="grant('${u.id}',365)">+سنة</button>
                   <button onclick="grant('${u.id}',0)">إلغاء</button>
                   ${u.id !== myUserId ? `<button onclick="toggleRole('${u.id}','${u.role}')">${u.role === 'admin' ? 'تحويل لطالب' : 'ترقية لأدمن'}</button>` : ''}
-                  ${u.id !== myUserId ? `<button style="border-color:var(--nol);color:var(--nol)" onclick="deleteAccount('${u.id}','${esc(loginName(u.email))}')">حذف الحساب</button>` : ''}
+                  ${u.id !== myUserId ? `<button style="border-color:var(--nol);color:var(--nol)" data-name="${esc(loginName(u.email))}" onclick="deleteAccount('${u.id}',this.dataset.name)">حذف الحساب</button>` : ''}
                 </div>
                 <div class="admin-actions" style="margin-top:6px">
                   <input type="date" id="exp-${u.id}" min="${today}" value="${esc(u.paid_until || today)}" style="width:auto;min-height:32px;padding:2px 6px;font-size:12px">
@@ -188,7 +188,7 @@ async function grant(id, days) {
   if (days) {
     const { data } = await sb.from('profiles').select('paid_until').eq('id', id).single();
     const from = Math.max(Date.now(), data?.paid_until ? Date.parse(data.paid_until) : 0);
-    paid_until = new Date(from + days * 864e5).toISOString().slice(0, 10);
+    paid_until = new Date(from + days * 864e5).toLocaleDateString('en-CA');
   }
   const { error } = await sb.from('profiles').update({ paid_until }).eq('id', id);
   toast(error ? error.message : days ? `تم التفعيل حتى ${paid_until}` : 'تم إلغاء الاشتراك.');
@@ -344,6 +344,8 @@ async function addQuestions() {
       diff: diff || 'medium',
       premium: $('premium').checked
     }));
+    const bad = rows.findIndex((r) => !r.q || r.opts.length !== 4 || ![0, 1, 2, 3].includes(r.ans) || !SKILLS[r.skill]);
+    if (bad >= 0) return toast(`السؤال رقم ${ar(bad + 1)} ناقص أو به خطأ (المهارة، ٤ اختيارات، رقم الإجابة).`);
     const { error } = await sb.from('questions').insert(rows);
     if (error) return toast(error.message);
     toast(`تمت إضافة ${ar(rows.length)} سؤالًا.`);

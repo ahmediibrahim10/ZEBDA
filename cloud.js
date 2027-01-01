@@ -9,6 +9,7 @@ const safe = (s) => String(s ?? '').replace(/[<>&"']/g, '');
 const studentId = (p) => (p && p.student_no ? 'ZB-' + p.student_no : '');
 const isAdmin = () => Boolean(profile_ && profile_.role === 'admin');
 let syncTimer = null;
+let syncReady = false; // لا نرفع التقدم قبل قراءة نسخة السحابة
 
 // الدخول باسم مستخدم: Supabase يحتاج صيغة إيميل، فنكوّن عنوانًا داخليًا لا يظهر للمستخدم
 const LOGIN_DOMAIN = '@user.zubda.invalid';
@@ -33,7 +34,7 @@ function sendEvent(type, qid, ok) {
 }
 
 async function cloudSave() {
-  if (!account_) return;
+  if (!account_ || !syncReady) return false;
   const data = {};
   SYNC_KEYS.forEach((k) => {
     const v = localStorage.getItem(k);
@@ -42,6 +43,7 @@ async function cloudSave() {
   const updated = new Date().toISOString();
   const { error } = await sb.from('user_progress').upsert({ user_id: account_.id, data, updated });
   if (!error) localStorage.setItem('qd_synced', Date.parse(updated));
+  return !error;
 }
 function scheduleSync() {
   clearTimeout(syncTimer);
@@ -129,7 +131,10 @@ async function cloudInit() {
   if (account_) {
     // التحقق من السيرفر أن الحساب ما زال موجودًا ولم يُحذف
     const { data: uCheck, error: uErr } = await sb.auth.getUser();
-    if (uErr || !uCheck?.user) {
+    // انقطاع الإنترنت أو عطل مؤقت لا يعني حذف الحساب، فلا نمسح التقدم
+    const gone = uErr ? [401, 403, 404].includes(uErr.status) : !uCheck?.user;
+    if (uErr && !gone) return;
+    if (gone) {
       await sb.auth.signOut();
       clearLocal();
       localStorage.removeItem('qduser');
@@ -167,6 +172,7 @@ async function cloudInit() {
       localStorage.setItem('qd_synced', Date.parse(row.updated));
       return location.reload();
     }
+    syncReady = true;
     if (!row) await cloudSave();
   }
   // أسئلة قاعدة البيانات: المدفوعة لا تصل إلا للمشترك (RLS)
@@ -258,7 +264,8 @@ async function authSubmit() {
 }
 
 async function signOut() {
-  await cloudSave();
+  const saved = await cloudSave().catch(() => false);
+  if (!saved && !confirm('تعذر حفظ تقدمك في السحابة، وتسجيل الخروج سيمسحه من هذا الجهاز. هل تريد المتابعة؟')) return;
   await sb.auth.signOut();
   clearLocal();
   localStorage.removeItem('qduser');
@@ -296,7 +303,7 @@ async function updateMyProfile(name, avatar, bio) {
 
 function syncHtml() {
   if (!sb || !account_) return '';
-  const paid = profile_ && profile_.paid_until >= new Date().toISOString().slice(0, 10);
+  const paid = profile_ && profile_.paid_until >= new Date().toLocaleDateString('en-CA');
   const adminBtn = isAdmin()
     ? `<button class="main" onclick="location.href='admin.html'">دخول لوحة الإدارة</button>`
     : '';
