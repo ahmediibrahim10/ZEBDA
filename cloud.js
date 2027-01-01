@@ -160,20 +160,25 @@ async function cloudInit() {
   if (account_) {
     const owner = localStorage.getItem('qd_owner');
     if (owner && owner !== account_.id) clearLocal(); // تقدم طالب آخر على نفس الجهاز
-    const res = await sb.from('user_progress').select('data,updated').maybeSingle();
-    if (res.error) return (account_ = null); // لا نرفع فوق تقدم لم نستطع قراءته
-    localStorage.setItem('qd_owner', account_.id);
-    const row = res.data;
-    if (row && Date.parse(row.updated) > Number(localStorage.getItem('qd_synced') || 0)) {
-      SYNC_KEYS.forEach((k) => {
-        if (typeof row.data[k] === 'string') localStorage.setItem(k, row.data[k].replace(/[<>]/g, ''));
-        else localStorage.removeItem(k);
-      });
-      localStorage.setItem('qd_synced', Date.parse(row.updated));
-      return location.reload();
+    // لازم نحدد صاحب الصف: الأدمن يقرأ تقدم كل الطلاب
+    const res = await sb.from('user_progress').select('data,updated').eq('user_id', account_.id).maybeSingle();
+    if (res.error) {
+      // تبقى مسجلًا، ونوقف المزامنة فقط حتى لا نرفع فوق تقدم لم نقرأه
+      console.error('Progress load failed:', res.error);
+    } else {
+      localStorage.setItem('qd_owner', account_.id);
+      const row = res.data;
+      if (row && Date.parse(row.updated) > Number(localStorage.getItem('qd_synced') || 0)) {
+        SYNC_KEYS.forEach((k) => {
+          if (typeof row.data[k] === 'string') localStorage.setItem(k, row.data[k].replace(/[<>]/g, ''));
+          else localStorage.removeItem(k);
+        });
+        localStorage.setItem('qd_synced', Date.parse(row.updated));
+        return location.reload();
+      }
+      syncReady = true;
+      if (!row) await cloudSave();
     }
-    syncReady = true;
-    if (!row) await cloudSave();
   }
   // أسئلة قاعدة البيانات: المدفوعة لا تصل إلا للمشترك (RLS)
   const { data: qs } = await sb.from('questions').select('*').limit(1000);
