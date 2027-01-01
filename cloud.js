@@ -214,7 +214,7 @@ async function cloudInit() {
   (qs || []).forEach((r) => {
     const id = 'p' + r.id;
     if (!BASE_QUESTIONS.some((x) => x.id === id)) {
-      BASE_QUESTIONS.push({ id, skill: r.skill, q: r.q, opts: r.opts, ans: r.ans, exp: r.exp, diff: r.diff, diagram: null });
+      BASE_QUESTIONS.push({ id, skill: r.skill, q: r.q, opts: r.opts, ans: r.ans, exp: r.exp, diff: r.diff, diagram: r.svg ? { type: 'svg', svg: cleanSvg(r.svg) } : null });
     }
   });
   assignGroups();

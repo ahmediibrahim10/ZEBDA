@@ -328,14 +328,16 @@ async function questions() {
 
     <details class="box">
       <summary style="cursor:pointer;font-weight:700">استيراد جماعي (JSON)</summary>
-      <p style="margin:8px 0"><small>الصيغة: [[رقم المهارة, "السؤال", "أ|ب|ج|د", رقم الإجابة من 0, "الشرح", "easy"], ...]</small></p>
+      <p style="margin:8px 0"><small>الصق ناتج المساعد كما هو، ثم اضغط «معاينة» وبعدها «استيراد».</small></p>
       <textarea id="json" dir="ltr" placeholder='[[6, "ما نصف ٢٠؟", "٥|١٠|١٥|٢٠", 1, "٢٠ ÷ ٢ = ١٠", "easy"]]'></textarea>
       <div class="row" style="margin-top:8px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
           <input type="checkbox" id="premium" checked style="width:auto;min-height:auto"> للمشتركين فقط
         </label>
+        <button onclick="previewBatch()">معاينة</button>
         <button class="main" onclick="addQuestions()">استيراد الأسئلة</button>
       </div>
+      <div id="json-preview"></div>
     </details>
 
     <div class="box">
@@ -455,26 +457,66 @@ async function toggleQuestionPremium(id, nextPrem) {
   questions();
 }
 
-async function addQuestions() {
+// يقبل الصيغة الجديدة (كائنات) والقديمة (مصفوفات)
+function parseBatch() {
+  const text = $('json').value.trim().replace(/^```(json)?|```$/g, '');
+  return JSON.parse(text).map((x) => {
+    const r = Array.isArray(x) ? { skill: x[0], q: x[1], opts: x[2], ans: x[3], exp: x[4], diff: x[5] } : x;
+    const row = {
+      skill: r.skill,
+      q: r.q,
+      opts: Array.isArray(r.opts) ? r.opts.map(String) : String(r.opts || '').split('|'),
+      ans: r.ans,
+      exp: r.exp || '',
+      diff: ['easy', 'medium', 'hard'].includes(r.diff) ? r.diff : 'medium'
+    };
+    if (r.svg) row.svg = cleanSvg(r.svg) || 'INVALID';
+    return row;
+  });
+}
+const rowError = (r) =>
+  !r.q || r.opts.length !== 4 || ![0, 1, 2, 3].includes(r.ans) || !SKILLS.some((s) => s.id === r.skill) || r.svg === 'INVALID';
+
+function previewBatch() {
+  let rows;
   try {
-    const rows = JSON.parse($('json').value).map(([skill, q, opts, ans, exp, diff]) => ({
-      skill,
-      q,
-      opts: Array.isArray(opts) ? opts : String(opts).split('|'),
-      ans,
-      exp: exp || '',
-      diff: diff || 'medium',
-      premium: $('premium').checked
-    }));
-    const bad = rows.findIndex((r) => !r.q || r.opts.length !== 4 || ![0, 1, 2, 3].includes(r.ans) || !SKILLS[r.skill]);
-    if (bad >= 0) return toast(`السؤال رقم ${ar(bad + 1)} ناقص أو به خطأ (المهارة، ٤ اختيارات، رقم الإجابة).`);
-    const { error } = await sb.from('questions').insert(rows);
-    if (error) return toast(error.message);
-    toast(`تمت إضافة ${ar(rows.length)} سؤالًا.`);
-    questions();
+    rows = parseBatch();
   } catch (e) {
-    toast('صيغة JSON غير صحيحة.');
+    $('json-preview').innerHTML = '<p>صيغة JSON غير صحيحة.</p>';
+    return;
   }
+  $('json-preview').innerHTML = rows
+    .map((r, n) => {
+      const flag = rowError(r) ? 'فيه خطأ' : r.exp.startsWith('[راجع]') ? 'يحتاج مراجعة' : '';
+      return `<div class="box q-card" style="margin-top:10px">
+        <small>سؤال ${ar(n + 1)} · ${esc((SKILLS.find((s) => s.id === r.skill) || {}).name || '؟')} ${flag ? `<b style="color:var(--nol)">· ${flag}</b>` : ''}</small>
+        <div class="q-text" style="white-space:pre-line">${esc(r.q)}</div>
+        ${r.svg && r.svg !== 'INVALID' ? r.svg : ''}
+        <div class="opts">${r.opts.map((o, i) => `<div class="opt ${i === r.ans ? 'ok' : ''}"><b>${['أ', 'ب', 'ج', 'د'][i] || ''}</b><span>${esc(o)}</span></div>`).join('')}</div>
+        <small>${esc(r.exp)}</small>
+      </div>`;
+    })
+    .join('');
+}
+
+let importing = false;
+async function addQuestions() {
+  if (importing) return;
+  let rows;
+  try {
+    rows = parseBatch();
+  } catch (e) {
+    return toast('صيغة JSON غير صحيحة.');
+  }
+  const bad = rows.findIndex(rowError);
+  if (bad >= 0) return toast(`السؤال رقم ${ar(bad + 1)} ناقص أو به خطأ.`);
+  const premium = $('premium').checked;
+  importing = true;
+  const { error } = await sb.from('questions').insert(rows.map((r) => ({ ...r, premium })));
+  importing = false;
+  if (error) return toast(error.message);
+  toast(`تمت إضافة ${ar(rows.length)} سؤالًا.`);
+  questions();
 }
 
 async function removeQuestion(id) {
