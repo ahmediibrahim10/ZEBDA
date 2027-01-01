@@ -1,3 +1,4 @@
+const loginName = (e) => String(e || '').replace('@user.zubda.invalid', '');
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const say = (t) => ($('msg').textContent = t);
@@ -70,7 +71,7 @@ async function start() {
     $('view').innerHTML = `<div class="box narrow"><h3>وصول مرفوض</h3><p>هذه اللوحة مخصصة لحسابات الإدارة فقط.</p><a class="btn main" href="index.html#app">العودة للتطبيق</a></div>`;
     return;
   }
-  say(`مرحبًا ${me.data.name || me.data.email} · صلاحية الإدارة مفعّلة`);
+  say(`مرحبًا ${me.data.name || loginName(me.data.email)} · صلاحية الإدارة مفعّلة`);
   $('nav').hidden = false;
   openTab('students');
 }
@@ -80,7 +81,10 @@ async function students() {
   const q = studentSearch.trim();
   const no = q.match(/^(?:zb-?)?(\d+)$/i);
   if (no) req = req.eq('student_no', no[1]);
-  else if (q) req = req.ilike(q.includes('@') ? 'email' : 'name', `%${q}%`);
+  else if (q) {
+    const term = q.replace(/[,()"\\%]/g, '');
+    req = req.or(`name.ilike.%${term}%,email.ilike.%${term}%`);
+  }
 
   const [{ data, count, error }, qStats] = await Promise.all([
     req,
@@ -137,7 +141,7 @@ async function students() {
 
     <div class="box">
       <div class="row" style="margin-bottom:10px">
-        <input id="s-search" style="flex:1;min-width:220px" placeholder="بحث: ZB-1001 أو الاسم أو البريد" value="${esc(studentSearch)}" onchange="studentSearch=this.value;students()">
+        <input id="s-search" style="flex:1;min-width:220px" placeholder="بحث: ZB-1001 أو الاسم أو اسم المستخدم" value="${esc(studentSearch)}" onchange="studentSearch=this.value;students()">
         <div class="filters">
           ${[
             ['all', 'الكل'],
@@ -152,10 +156,10 @@ async function students() {
       ${
         filtered.length
           ? table(
-              ['الرقم', 'الاسم والبريد', 'محلول', 'الدقة', 'آخر نشاط', 'الخطة', 'إدارة الاشتراك والصلاحية'],
+              ['الرقم', 'الاسم واسم المستخدم', 'محلول', 'الدقة', 'آخر نشاط', 'الخطة', 'إدارة الاشتراك والصلاحية'],
               filtered.map((u) => [
                 '<b dir="ltr">ZB-' + (u.student_no || '—') + '</b>',
-                `<b>${esc(u.name || '—')}</b><br><small dir="ltr">${esc(u.email)}</small>`,
+                `<b>${esc(u.name || '—')}</b><br><small dir="ltr">${esc(loginName(u.email))}</small>`,
                 ...info(u.id),
                 statusBadge(u),
                 `<div class="admin-actions">
@@ -165,7 +169,7 @@ async function students() {
                   <button onclick="grant('${u.id}',365)">+سنة</button>
                   <button onclick="grant('${u.id}',0)">إلغاء</button>
                   ${u.id !== myUserId ? `<button onclick="toggleRole('${u.id}','${u.role}')">${u.role === 'admin' ? 'تحويل لطالب' : 'ترقية لأدمن'}</button>` : ''}
-                  ${u.id !== myUserId ? `<button style="border-color:var(--nol);color:var(--nol)" onclick="deleteAccount('${u.id}','${esc(u.email)}')">حذف الحساب</button>` : ''}
+                  ${u.id !== myUserId ? `<button style="border-color:var(--nol);color:var(--nol)" onclick="deleteAccount('${u.id}','${esc(loginName(u.email))}')">حذف الحساب</button>` : ''}
                 </div>
                 <div class="admin-actions" style="margin-top:6px">
                   <input type="date" id="exp-${u.id}" min="${today}" value="${esc(u.paid_until || today)}" style="width:auto;min-height:32px;padding:2px 6px;font-size:12px">

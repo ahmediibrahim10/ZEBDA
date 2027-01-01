@@ -2193,7 +2193,7 @@ function profile() {
 
     <div class="box">
       <h3>البيانات والحساب</h3>
-      ${user ? `<div style="margin-bottom:8px">المستخدم: <b>${user.name}</b> (${user.email})</div>` : ''}
+      ${user ? `<div style="margin-bottom:8px">المستخدم: <b>${user.name}</b></div>` : ''}
       <small style="display:block;margin-bottom:12px">بياناتك محفوظة محليًا على هذا الجهاز.</small>
       <div class="dash-actions">
         <button onclick="exportBackup()">تصدير نسخة احتياطية</button>
@@ -2667,7 +2667,6 @@ const PAGES = {
   login: () => `<div class="box narrow">
     <h3>تسجيل الدخول</h3>
     <input id="uname" placeholder="الاسم" value="${user ? user.name : ''}">
-    <input id="uemail" type="email" placeholder="البريد الإلكتروني" value="${user ? user.email : ''}">
     <small>التسجيل حاليًا يحفظ ملفك محليًا على جهازك مع إمكانية الدخول التجريبي الفوري.</small>
     <button class="main" onclick="doLogin()">دخول للتدريب</button>
   </div>`,
@@ -2777,8 +2776,7 @@ const lawsHtml = () => LAWS.map(([t, l]) => `<div class="box"><h3>${t}</h3>${l.m
 
 function doLogin() {
   const name = (document.getElementById('uname').value || '').trim() || 'متدرب الزبده';
-  const email = (document.getElementById('uemail').value || '').trim() || 'student@zubda.local';
-  user = { name: clean(name), email: clean(email) };
+  user = { name: clean(name), email: '' };
   put('qduser', user);
   location.hash = 'app';
 }

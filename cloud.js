@@ -10,6 +10,12 @@ const studentId = (p) => (p && p.student_no ? 'ZB-' + p.student_no : '');
 const isAdmin = () => Boolean(profile_ && profile_.role === 'admin');
 let syncTimer = null;
 
+// الدخول باسم مستخدم: Supabase يحتاج صيغة إيميل، فنكوّن عنوانًا داخليًا لا يظهر للمستخدم
+const LOGIN_DOMAIN = '@user.zubda.invalid';
+// الحسابات القديمة تكتب إيميلها كما هو في خانة اسم المستخدم
+const toLoginEmail = (u) => (u.includes('@') ? u : u + LOGIN_DOMAIN);
+const toUsername = (e) => String(e || '').replace(LOGIN_DOMAIN, '');
+
 function sendEvent(type, qid, ok) {
   if (!sb) return;
   let device = localStorage.getItem('qd_device');
@@ -66,7 +72,7 @@ function updatePassMeter(pw) {
 
 // تبديل التبويب بدون مسح ما كتبه المستخدم
 function setAuthMode(mode) {
-  const ids = ['a-name', 'a-email', 'a-pass'];
+  const ids = ['a-user', 'a-pass'];
   const values = ids.map((id) => document.getElementById(id)?.value);
   signupMode = mode;
   route();
@@ -89,10 +95,10 @@ function authPage() {
       <button type="button" class="${!signupMode ? 'on' : ''}" onclick="setAuthMode(false)">تسجيل الدخول</button>
       <button type="button" class="${signupMode ? 'on' : ''}" onclick="setAuthMode(true)">إنشاء حساب جديد</button>
     </div>
-    ${signupMode ? `<div class="auth-field"><label for="a-name">الاسم</label><input id="a-name" placeholder="مثال: أحمد محمد" autocomplete="name" required></div>` : ''}
     <div class="auth-field">
-      <label for="a-email">البريد الإلكتروني</label>
-      <input id="a-email" type="email" dir="ltr" placeholder="student@example.com" autocomplete="email" required>
+      <label for="a-user">اسم المستخدم</label>
+      <input id="a-user" type="text" dir="ltr" placeholder="ahmed_2027" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      ${signupMode ? '<small>حروف إنجليزية وأرقام و _ من ٣ إلى ٢٠</small>' : ''}
     </div>
     <div class="auth-field">
       <label for="a-pass">كلمة السر</label>
@@ -139,7 +145,7 @@ async function cloudInit() {
     if (profile_) {
       user = {
         name: safe(profile_.name) || 'طالب',
-        email: safe(profile_.email),
+        email: safe(toUsername(profile_.email)),
         avatar: safe(profile_.avatar) || 'av1',
         bio: safe(profile_.bio) || ''
       };
@@ -188,15 +194,16 @@ async function cloudInit() {
 
 async function authSubmit() {
   const val = (id) => (document.getElementById(id) || {}).value || '';
-  const email = val('a-email').trim().toLowerCase();
+  const username = val('a-user').trim().toLowerCase();
+  const email = toLoginEmail(username);
   const password = val('a-pass');
-  const name = safe(val('a-name').trim());
+  const name = username;
   const submit = document.querySelector('.auth-card button[type="submit"]');
   const originalLabel = submit ? submit.textContent : '';
 
   if (!sb) return toast('الاتصال بخدمة الحسابات غير متاح حاليًا. حدّث الصفحة وحاول مرة أخرى.');
-  if (signupMode && !name) return toast('اكتب اسمك.');
-  if (!email || password.length < 6) return toast('اكتب إيميلًا صحيحًا وكلمة سر من ٦ أحرف على الأقل.');
+  if (signupMode && !/^[a-z0-9_]{3,20}$/.test(username)) return toast('اسم المستخدم: حروف إنجليزية وأرقام و _ من ٣ إلى ٢٠.');
+  if (!username || password.length < 6) return toast('اكتب اسم المستخدم وكلمة سر من ٦ أحرف على الأقل.');
   if (submit) {
     submit.disabled = true;
     submit.textContent = signupMode ? 'جارٍ إنشاء الحساب...' : 'جارٍ تسجيل الدخول...';
@@ -215,9 +222,9 @@ async function authSubmit() {
       if (/database error/i.test(raw)) {
         message = 'تعذر حفظ بيانات الحساب في قاعدة البيانات. تواصل مع الإدارة.';
       } else if (/invalid login credentials/i.test(raw)) {
-        message = 'الإيميل أو كلمة السر غير صحيحة.';
+        message = 'اسم المستخدم أو كلمة السر غير صحيحة.';
       } else if (/already registered|already exists|user.*exists/i.test(raw) || /user_already_exists|email_exists|identity_already_exists/i.test(code)) {
-        message = 'الإيميل ده مسجل بالفعل. جرّب تسجيل الدخول بدل إنشاء حساب جديد.';
+        message = 'اسم المستخدم محجوز. اختار اسم تاني.';
       } else if (/weak password|password.*(short|characters|length)/i.test(raw) || /weak_password/i.test(code)) {
         message = 'كلمة السر ضعيفة. استخدم كلمة سر أطول من ٦ أحرف.';
       } else if (/signup.*disabled|signups.*disabled/i.test(raw) || /signup_disabled/i.test(code)) {
@@ -225,7 +232,7 @@ async function authSubmit() {
       } else if (/rate limit|too many requests/i.test(raw) || /over_email_send_rate_limit|over_request_rate_limit/i.test(code)) {
         message = 'محاولات كثيرة في وقت قصير. استنى شوية وجرب تاني.';
       } else if (/invalid email/i.test(raw)) {
-        message = 'صيغة البريد الإلكتروني غير صحيحة.';
+        message = 'اسم المستخدم غير مقبول.';
       } else {
         message = 'تعذر ' + (signupMode ? 'إنشاء الحساب' : 'تسجيل الدخول') + ': ' + (raw || 'خطأ غير معروف');
       }
@@ -280,7 +287,7 @@ async function updateMyProfile(name, avatar, bio) {
   }
   user = {
     name: cleanName,
-    email: (user && user.email) || (account_ && account_.email) || '',
+    email: (user && user.email) || (account_ && toUsername(account_.email)) || '',
     avatar: cleanAv,
     bio: cleanBio
   };
@@ -300,7 +307,7 @@ function syncHtml() {
         ${av}
         <div>
           <h3 style="margin:0">${safe(profile_?.name) || '—'}</h3>
-          <small dir="ltr" style="user-select:all">${studentId(profile_) || '—'} · ${safe(account_.email)}</small>
+          <small dir="ltr" style="user-select:all">${studentId(profile_) || '—'} · ${safe(toUsername(account_.email))}</small>
         </div>
       </div>
       ${isAdmin() ? '<span class="badge easy">أدمن</span>' : ''}
