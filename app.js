@@ -1746,24 +1746,6 @@ function intro() {
     <div class="cols">
       <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
         <div>
-          <h3>اختبار محاكي</h3>
-          <small>اختر حجم الاختبار المناسب لك:</small>
-          <div class="sim-picks" style="margin-top:10px">
-            ${[
-              ['short', '٢٠ سؤال · ٢٥ د'],
-              ['full', 'كامل · ٣ أقسام'],
-              ['sim90', '٩٠ سؤال · ٩٠ د'],
-              ['sim100', '١٠٠ سؤال · ١٠٠ د']
-            ]
-              .map(([k, lbl]) => `<button class="chip ${simChoice === k ? 'on' : ''}" onclick="simChoice='${k}';intro()">${lbl}</button>`)
-              .join('')}
-          </div>
-        </div>
-        <button class="main" onclick="startExam(simChoice)">ابدأ الاختبار المحدد</button>
-      </div>
-
-      <div class="box" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
-        <div>
           <h3>تحدي ٥ دقائق</h3>
           <p style="margin:8px 0 0;color:var(--mute)">٥ أسئلة عشوائية سريعة في ٥ دقائق للمراجعة اليومية.</p>
         </div>
