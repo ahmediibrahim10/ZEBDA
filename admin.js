@@ -274,7 +274,27 @@ async function questions() {
 
   $('view').innerHTML = `
     <div class="box">
-      <h3>إضافة سؤال جديد</h3>
+      <h3>إضافة سريعة</h3>
+      <p style="margin:8px 0"><small>اكتب كل سؤال وتحته ٤ اختيارات، وحط * قبل الصح، وسيب سطر فاضي بين الأسئلة. أو انسخ الصفوف من Excel بالترتيب: السؤال، أ، ب، ج، د، الإجابة، الشرح.</small></p>
+      <div class="admin-form-grid">
+        <label>المهارة
+          <select id="quick-skill">${SKILLS.map((sk) => `<option value="${sk.id}">${sk.name}</option>`).join('')}</select>
+        </label>
+        <label>الصعوبة
+          <select id="quick-diff"><option value="easy">سهل</option><option value="medium" selected>متوسط</option><option value="hard">صعب</option></select>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="quick-prem" checked style="width:auto;min-height:auto"> للمشتركين فقط</label>
+      </div>
+      <textarea id="quick" rows="10" style="margin-top:8px" placeholder="ما نصف ٢٠؟&#10;٥&#10;*١٠&#10;١٥&#10;٢٠&#10;الشرح: ٢٠ ÷ ٢ = ١٠"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button onclick="previewQuick()">معاينة</button>
+        <button class="main" onclick="publishQuick()">نشر الكل</button>
+      </div>
+      <div id="quick-preview"></div>
+    </div>
+
+    <div class="box">
+      <h3>إضافة سؤال واحد</h3>
       <div class="admin-form-grid" style="margin-top:10px">
         <label>المهارة
           <select id="q-skill">${SKILLS.map((sk) => `<option value="${sk.id}">${sk.name}</option>`).join('')}</select>
@@ -340,6 +360,73 @@ async function questions() {
           : '<p><small>لا توجد أسئلة سحابية بعد.</small></p>'
       }
     </div>`;
+}
+
+// ===== الإضافة السريعة: نص عادي أو صفوف منسوخة من Excel =====
+const answerIndex = (v) => {
+  const t = String(v || '').trim().replace(/[١-٤]/g, (d) => '١٢٣٤'.indexOf(d) + 1);
+  const i = ['أ', 'ب', 'ج', 'د'].indexOf(t === 'ا' ? 'أ' : t);
+  return i >= 0 ? i : ['1', '2', '3', '4'].indexOf(t);
+};
+
+function parseQuick(text) {
+  const rows = [];
+  const errors = [];
+  const add = (q, opts, ans, exp) => {
+    const n = rows.length + errors.length + 1;
+    if (!q || opts.length !== 4 || opts.some((x) => !x)) errors.push(`السؤال ${ar(n)}: لازم نص و٤ اختيارات`);
+    else if (ans < 0) errors.push(`السؤال ${ar(n)}: حدد إجابة صحيحة واحدة`);
+    else if (new Set(opts).size !== 4) errors.push(`السؤال ${ar(n)}: فيه اختيارات مكررة`);
+    else rows.push({ q, opts, ans, exp });
+  };
+  const clean = text.replace(/\r/g, '').trim();
+  if (!clean) return { rows, errors };
+  if (clean.includes('\t')) {
+    // Excel: السؤال | أ | ب | ج | د | الإجابة | الشرح
+    clean.split('\n').filter((l) => l.trim()).forEach((line) => {
+      const c = line.split('\t').map((x) => x.trim());
+      add(c[0], c.slice(1, 5), answerIndex(c[5]), c[6] || '');
+    });
+  } else {
+    clean.split(/\n\s*\n/).forEach((block) => {
+      let lines = block.split('\n').map((x) => x.trim()).filter(Boolean);
+      const exp = lines.filter((l) => /^الشرح\s*:|^شرح\s*:/.test(l)).map((l) => l.slice(l.indexOf(':') + 1).trim()).join(' ');
+      lines = lines.filter((l) => !/^الشرح\s*:|^شرح\s*:/.test(l));
+      if (lines.length < 5) return add('', [], -1, '');
+      const marked = [];
+      const opts = lines.slice(-4).map((l, i) => {
+        if (l.startsWith('*') || l.endsWith('*')) marked.push(i);
+        return l.replace(/^\*|\*$/g, '').trim().replace(/^[أبجد]\s*[)\-.]\s+/, '');
+      });
+      add(lines.slice(0, -4).join(' '), opts, marked.length === 1 ? marked[0] : -1, exp);
+    });
+  }
+  return { rows, errors };
+}
+
+function previewQuick() {
+  const { rows, errors } = parseQuick($('quick').value);
+  $('quick-preview').innerHTML = `
+    <p><b>جاهز للنشر: ${ar(rows.length)}</b>${errors.length ? ` · <span style="color:var(--nol)">يحتاج تصحيح: ${ar(errors.length)}</span>` : ''}</p>
+    ${errors.map((e) => `<div style="color:var(--nol)">${esc(e)}</div>`).join('')}
+    ${rows.map((r) => `<div style="margin-top:8px"><b>${esc(r.q)}</b><br><small>الإجابة: ${esc(r.opts[r.ans])}${r.exp ? ' · الشرح: ' + esc(r.exp) : ''}</small></div>`).join('')}`;
+}
+
+let publishing = false;
+async function publishQuick() {
+  const { rows, errors } = parseQuick($('quick').value);
+  if (errors.length || !rows.length) {
+    previewQuick();
+    return toast(errors.length ? 'صحّح الأخطاء أولًا.' : 'الصق الأسئلة أولًا.');
+  }
+  if (publishing) return;
+  publishing = true;
+  const extra = { skill: +$('quick-skill').value, diff: $('quick-diff').value, premium: $('quick-prem').checked };
+  const { error } = await sb.from('questions').insert(rows.map((r) => ({ ...r, ...extra })));
+  publishing = false;
+  if (error) return toast(error.message);
+  toast(`تم نشر ${ar(rows.length)} سؤال.`);
+  questions();
 }
 
 async function addSingleQuestion() {
