@@ -100,12 +100,12 @@ function authPage() {
     ${signupMode ? `<div class="auth-field"><label for="a-name">الاسم</label><input id="a-name" placeholder="مثال: أحمد محمد" autocomplete="name" required></div>` : ''}
     <div class="auth-field">
       <label for="a-user">البريد الإلكتروني</label>
-      <input id="a-user" type="${signupMode ? 'email' : 'text'}" dir="ltr" placeholder="student@example.com" autocomplete="${signupMode ? 'email' : 'username'}" autocapitalize="none" spellcheck="false" required>
+      <input id="a-user" type="${signupMode ? 'email' : 'text'}" dir="ltr" placeholder="student@example.com" autocomplete="${signupMode ? 'email' : 'off'}" autocapitalize="none" spellcheck="false" required>
     </div>
     <div class="auth-field">
       <label for="a-pass">كلمة السر</label>
       <div class="auth-pass">
-        <input id="a-pass" type="${showAuthPass ? 'text' : 'password'}" dir="ltr" placeholder="٦ أحرف على الأقل" autocomplete="${signupMode ? 'new-password' : 'current-password'}" minlength="6" required ${signupMode ? 'oninput="updatePassMeter(this.value)"' : ''}>
+        <input id="a-pass" type="${showAuthPass ? 'text' : 'password'}" dir="ltr" placeholder="٦ أحرف على الأقل" autocomplete="new-password" minlength="6" required ${signupMode ? 'oninput="updatePassMeter(this.value)"' : ''}>
         <button type="button" onclick="toggleAuthPass(this)">${showAuthPass ? 'إخفاء' : 'إظهار'}</button>
       </div>
       ${signupMode ? `<div class="auth-meter"><i id="auth-meter-bar"></i></div><small id="auth-meter-txt">قوة كلمة المرور: ضعيفة</small>` : ''}
@@ -267,7 +267,12 @@ async function authSubmit() {
 async function signOut() {
   const saved = await cloudSave().catch(() => false);
   if (!saved && !confirm('تعذر حفظ تقدمك في السحابة، وتسجيل الخروج سيمسحه من هذا الجهاز. هل تريد المتابعة؟')) return;
-  await sb.auth.signOut();
+  const { error } = await sb.auth.signOut({ scope: 'local' });
+  if (error) return toast('تعذر تسجيل الخروج. تحقق من الإنترنت وحاول مرة أخرى.');
+  // حتى لا يعيدنا guard إلى التطبيق قبل إعادة التحميل
+  account_ = null;
+  signedIn = false;
+  syncReady = false;
   clearLocal();
   localStorage.removeItem('qduser');
   location.hash = 'login';
