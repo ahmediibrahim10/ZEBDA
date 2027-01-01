@@ -1302,3 +1302,5 @@ main h3 + .cols > .box { border-radius: 28px 10px 28px 10px; }
   background: rgba(244, 180, 26, 0.14);
   font-weight: 700;
 }
+/* تبويبات لوحة الإدارة على الشاشات الضيقة */
+.admin-wrap .seg-tabs button{min-width:0;white-space:normal;line-height:1.4}
