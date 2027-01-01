@@ -2235,12 +2235,20 @@ function community(sub) {
   else loadGroupsListView();
 }
 
+// رسالة مفهومة بدل خطأ قاعدة البيانات الخام
+function communityError(e) {
+  if (['PGRST202', 'PGRST205', '42883', '42P01'].includes(e?.code)) return 'ميزة المجتمع لم تكتمل إعداداتها في قاعدة البيانات.';
+  return e?.message || 'تحقق من الإنترنت وحاول مرة أخرى.';
+}
+
 async function loadLeaderboardView() {
   const box = document.getElementById('comm-body');
   if (!box) return;
   try {
-    const data = await fetchLeaderboard(lbMode);
-    if (!data) return;
+    const mode = lbMode;
+    const data = await fetchLeaderboard(mode);
+    // المستخدم غيّر التبويب أثناء التحميل
+    if (!data || !box.isConnected || communityTab !== 'leaderboard' || mode !== lbMode) return;
     const top = data.top || [];
     const me = data.me;
     const nextScore = data.next_score;
@@ -2289,7 +2297,7 @@ async function loadLeaderboardView() {
     `;
   } catch (e) {
     console.error(e);
-    box.innerHTML = `<div class="box"><small>تعذر تحميل الليدر بورد: ${clean(e?.message || '')}</small></div>`;
+    box.innerHTML = `<div class="box"><small>تعذر تحميل الليدر بورد: ${communityError(e)}</small></div>`;
   }
 }
 
@@ -2298,6 +2306,7 @@ async function loadGroupsListView() {
   if (!box) return;
   try {
     const groups = await fetchMyGroups();
+    if (!box.isConnected || communityTab !== 'groups' || currentGroupId) return;
     box.innerHTML = `
       <div class="cols">
         <div class="box">
@@ -2337,7 +2346,7 @@ async function loadGroupsListView() {
     `;
   } catch (e) {
     console.error(e);
-    box.innerHTML = `<div class="box"><small>تعذر تحميل الجروبات: ${clean(e?.message || '')}</small></div>`;
+    box.innerHTML = `<div class="box"><small>تعذر تحميل الجروبات: ${communityError(e)}</small></div>`;
   }
 }
 
@@ -2350,7 +2359,7 @@ async function doCreateGroup() {
     toast(`تم إنشاء الجروب! كود الدعوة: ${res.invite_code}`);
     openGroupView(res.id);
   } catch (e) {
-    toast(e.message || 'تعذر إنشاء الجروب.');
+    toast(communityError(e));
   }
 }
 
@@ -2380,8 +2389,10 @@ async function openGroupView(groupId) {
   if (!box) return;
   try {
     const data = await fetchGroupDetails(groupId);
+    if (!box.isConnected || communityTab !== 'groups' || currentGroupId !== groupId) return;
     const g = data.group;
-    const members = data.members || [];
+    // الأكثر حلًا اليوم أولًا، ثم الأطول ستريك
+    const members = [...(data.members || [])].sort((a, b) => b.today_correct - a.today_correct || b.streak_days - a.streak_days);
     const totalToday = data.total_today || 0;
     const pct = Math.min(100, Math.round((totalToday / (g.daily_goal || 100)) * 100));
 
@@ -2442,7 +2453,7 @@ async function openGroupView(groupId) {
       joinGroupPresence(groupId, (pMap) => renderMembers(pMap));
     }
   } catch (e) {
-    toast(e.message || 'تعذر تحميل الجروب.');
+    toast(communityError(e));
     currentGroupId = null;
     loadGroupsListView();
   }
@@ -2459,7 +2470,11 @@ async function doNudge(groupId, toUserId) {
 
 async function doLeaveGroup(groupId) {
   if (!confirm('هل تريد مغادرة هذا الجروب؟')) return;
-  await leaveGroup(groupId);
+  try {
+    await leaveGroup(groupId);
+  } catch (e) {
+    return toast(communityError(e));
+  }
   if (typeof leaveGroupPresence === 'function') leaveGroupPresence();
   currentGroupId = null;
   toast('غادرت الجروب.');

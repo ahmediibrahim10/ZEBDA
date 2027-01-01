@@ -9,6 +9,7 @@ let myUserId = null;
 let activeTab = 'students';
 let studentFilter = 'all';
 let studentSearch = '';
+let studentSort = 'new';
 let qSearch = '';
 
 // مزامنة المظهر مع إعدادات التطبيق
@@ -112,6 +113,28 @@ async function students() {
     : { data: [] };
   const by = Object.fromEntries((prog.data || []).map((p) => [p.user_id, p]));
 
+  const solved = (id) => {
+    try {
+      const raw = by[id]?.data?.qd2;
+      return Object.values((typeof raw === 'string' ? JSON.parse(raw) : raw) || {});
+    } catch (e) {
+      return [];
+    }
+  };
+  const accuracy = (id) => {
+    const v = solved(id);
+    return v.length ? v.filter((x) => x === 1).length / v.length : -1;
+  };
+  const sorters = {
+    new: (a, b) => (b.student_no || 0) - (a.student_no || 0),
+    name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'),
+    solved: (a, b) => solved(b.id).length - solved(a.id).length,
+    accuracy: (a, b) => accuracy(b.id) - accuracy(a.id),
+    active: (a, b) => String(by[b.id]?.updated || '').localeCompare(String(by[a.id]?.updated || '')),
+    expiry: (a, b) => String(a.paid_until || '9999').localeCompare(String(b.paid_until || '9999'))
+  };
+  filtered.sort(sorters[studentSort]);
+
   const info = (id) => {
     const row = by[id];
     let v = [];
@@ -142,6 +165,18 @@ async function students() {
     <div class="box">
       <div class="row" style="margin-bottom:10px">
         <input id="s-search" style="flex:1;min-width:220px" placeholder="بحث: ZB-1001 أو الاسم أو البريد" value="${esc(studentSearch)}" onchange="studentSearch=this.value;students()">
+        <select style="width:auto" onchange="studentSort=this.value;students()">
+          ${[
+            ['new', 'الأحدث تسجيلًا'],
+            ['name', 'الاسم'],
+            ['solved', 'الأكثر حلًا'],
+            ['accuracy', 'الأعلى دقة'],
+            ['active', 'آخر نشاط'],
+            ['expiry', 'أقرب انتهاء اشتراك']
+          ]
+            .map(([k, lbl]) => `<option value="${k}" ${studentSort === k ? 'selected' : ''}>${lbl}</option>`)
+            .join('')}
+        </select>
         <div class="filters">
           ${[
             ['all', 'الكل'],
@@ -161,15 +196,15 @@ async function students() {
                 '<b dir="ltr">ZB-' + (u.student_no || '—') + '</b>',
                 `<b>${esc(u.name || '—')}</b><br><small dir="ltr">${esc(loginName(u.email))}</small>`,
                 ...info(u.id),
-                statusBadge(u),
+                statusBadge(u) + (u.is_protected ? ' <span class="badge medium">محمي</span>' : ''),
                 `<div class="admin-actions">
                   <button onclick="grant('${u.id}',7)">+٧ أيام</button>
                   <button class="main" onclick="grant('${u.id}',30)">+شهر</button>
                   <button onclick="grant('${u.id}',90)">+٣ أشهر</button>
                   <button onclick="grant('${u.id}',365)">+سنة</button>
                   <button onclick="grant('${u.id}',0)">إلغاء</button>
-                  ${u.id !== myUserId ? `<button onclick="toggleRole('${u.id}','${u.role}')">${u.role === 'admin' ? 'تحويل لطالب' : 'ترقية لأدمن'}</button>` : ''}
-                  ${u.id !== myUserId ? `<button style="border-color:var(--nol);color:var(--nol)" data-name="${esc(loginName(u.email))}" onclick="deleteAccount('${u.id}',this.dataset.name)">حذف الحساب</button>` : ''}
+                  ${u.id !== myUserId && !u.is_protected ? `<button onclick="toggleRole('${u.id}','${u.role}')">${u.role === 'admin' ? 'تحويل لطالب' : 'ترقية لأدمن'}</button>` : ''}
+                  ${u.id !== myUserId && !u.is_protected ? `<button style="border-color:var(--nol);color:var(--nol)" data-name="${esc(loginName(u.email))}" onclick="deleteAccount('${u.id}',this.dataset.name)">حذف الحساب</button>` : ''}
                 </div>
                 <div class="admin-actions" style="margin-top:6px">
                   <input type="date" id="exp-${u.id}" min="${today}" value="${esc(u.paid_until || today)}" style="width:auto;min-height:32px;padding:2px 6px;font-size:12px">

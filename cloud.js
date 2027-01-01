@@ -338,6 +338,7 @@ sendEvent('open');
 // === الليدر بورد والجروبات أونلاين (YPT) ===
 let activeGroupChan = null;
 let activePresenceMap = {};
+let groupSyncCb = null; // يتحدث مع كل فتح للجروب حتى لا تُعرض بيانات قديمة
 let currentActivity = 'متصل';
 let activitySince = Date.now();
 
@@ -365,6 +366,7 @@ function leaveGroupPresence() {
 
 function joinGroupPresence(groupId, onSync) {
   if (!sb || !account_) return;
+  groupSyncCb = onSync;
   if (activeGroupChan && activeGroupChan.topic === 'realtime:group:' + groupId) {
     setLiveActivity(currentActivity);
     return;
@@ -381,7 +383,7 @@ function joinGroupPresence(groupId, onSync) {
       if (arr.length) map[k] = arr[arr.length - 1];
     });
     activePresenceMap = map;
-    if (onSync) onSync(map);
+    if (groupSyncCb) groupSyncCb(map);
   });
   activeGroupChan.subscribe(async (status) => {
     if (status === 'SUBSCRIBED') {
